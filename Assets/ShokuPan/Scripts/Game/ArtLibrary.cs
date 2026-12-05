@@ -20,6 +20,14 @@ namespace ShokuPan.Game
 
         public List<Entry> sprites = new List<Entry>();
 
+        [Header("Tipografía")]
+        [Tooltip("monogram (CC0): fuente pixel redondeada, en todo el juego.")]
+        public TMPro.TMP_FontAsset font;
+        [Tooltip("La misma fuente con contorno oscuro, para textos sobre el mundo.")]
+        public Material fontOutline;
+        [Tooltip("Multiplica los tamaños de texto del código (pensados para LiberationSans).")]
+        public float fontSizeScale = 1.6f;
+
         Dictionary<string, Sprite> map;
         readonly HashSet<string> warned = new HashSet<string>();
 

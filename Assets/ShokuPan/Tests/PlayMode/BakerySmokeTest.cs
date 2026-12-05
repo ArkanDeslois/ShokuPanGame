@@ -82,6 +82,7 @@ namespace ShokuPan.Tests.PlayMode
             yield return null;
             Assert.IsTrue(game.closingMenu.IsOpen, "El menú del cierre se abre al cerrar la caja");
             Assert.IsFalse(game.closingMenu.ShowingShop, "Primero se cuentan las ganancias");
+            yield return new WaitForSeconds(2.5f);   // las estrellas aparecen una por una
             yield return Capture(game, "05-resultado");
 
             game.closingMenu.OpenShop();
@@ -230,6 +231,7 @@ namespace ShokuPan.Tests.PlayMode
             game.botPlays = false;
             yield return null;
             Assert.IsTrue(game.closingMenu.IsOpen);
+            yield return new WaitForSeconds(2.5f);
             yield return Capture(game, "13-dia5-fin");
         }
 

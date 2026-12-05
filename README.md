@@ -37,6 +37,17 @@ Días 1 a 21 con las 11 recetas del GDD:
 - **Familiar** (día 21): cada masa da 1 familiar y 2 Shokupan.
 - La flecha del tutorial guía el día 1 y el primer uso de cada estación nueva.
 
+## Presentación
+
+- **Tipografía:** [monogram](Assets/ShokuPan/Art/Fonts/monogram-LICENCIA.txt) (CC0, de Vinicius Menezio) en todo el juego,
+  como asset SDF de TextMeshPro con una variante con contorno para los textos sobre la cocina.
+  `ShokuPan > Regenerar escena del prototipo` la crea si falta y la deja como fuente por defecto.
+- **Caminata en cuatro direcciones** para el panadero y los clientes (de frente, de espaldas y de perfil).
+- **Game feel** hecho a mano en [Juice.cs](Assets/ShokuPan/Scripts/Game/Juice.cs) y
+  [KitchenView.Feel.cs](Assets/ShokuPan/Scripts/Game/KitchenView.Feel.cs): rebotes, vuelos, partículas por estación,
+  carteles de fase, monedas que suben contando y estrellas que aparecen una por una.
+  Sin post-procesado ni sacudidas de cámara.
+
 ## Balancear sin programar
 
 Todo lo que el GDD marca como propuesta está en `GameData.asset`: precios, tiempos, clientes por día,

@@ -96,6 +96,7 @@ namespace ShokuPan.Game
             Sim.SaveRequested = WriteSave;
             bot = new BotPlayer { reactionDelay = botReactionDelay };
 
+            UiFactory.UseFont(art);   // antes de que las vistas creen textos en juego
             hud.Bind(art);
             kitchen.Bind(Sim, art, hud, layout != null ? layout.stations : new List<StationView>());
             closingMenu.Bind(Sim, art);

@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 using ShokuPan.Core;
 using TMPro;
@@ -14,6 +15,7 @@ namespace ShokuPan.Game
     public class ClosingMenuView : MonoBehaviour
     {
         public GameObject root;
+        public RectTransform card;
         public TextMeshProUGUI titleText;
 
         [Header("Resultado")]
@@ -63,17 +65,18 @@ namespace ShokuPan.Game
             UiFactory.Stretch((RectTransform)dim.transform);
             root = dim.gameObject;
 
-            Image card = UiFactory.Image("Tarjeta", dim.transform, panel, Palette.Paper, true);
-            UiFactory.Stretch((RectTransform)card.transform, 12f, 12f, 56f, 18f);
+            Image cardImage = UiFactory.Image("Tarjeta", dim.transform, panel, Palette.Paper, true);
+            card = (RectTransform)cardImage.transform;
+            UiFactory.Stretch(card, 12f, 12f, 56f, 18f);
 
-            Image band = UiFactory.Image("Banda", card.transform, panel, Palette.Orange, true);
+            Image band = UiFactory.Image("Banda", card, panel, Palette.Orange, true);
             UiFactory.Band((RectTransform)band.transform, true, 0f, 44f);
             titleText = UiFactory.Text("Titulo", band.transform, "", 18f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
             UiFactory.Stretch(titleText.rectTransform, 8f, 8f);
 
-            BuildResultPage(card.transform, art, panel);
-            BuildShopPage(card.transform, art, panel, white);
-            BuildFailedPage(card.transform, panel);
+            BuildResultPage(card, art, panel);
+            BuildShopPage(card, art, panel, white);
+            BuildFailedPage(card, panel);
 
             root.SetActive(false);
         }
@@ -278,11 +281,18 @@ namespace ShokuPan.Game
 
         void Show(Page next)
         {
+            bool opening = page == Page.None && next != Page.None;
             page = next;
             root.SetActive(next != Page.None);
             resultPage.SetActive(next == Page.Result);
             shopPage.SetActive(next == Page.Shop);
             failedPage.SetActive(next == Page.Failed);
+
+            if (reveal != null)
+            {
+                StopCoroutine(reveal);
+                reveal = null;
+            }
 
             switch (next)
             {
@@ -290,6 +300,43 @@ namespace ShokuPan.Game
                 case Page.Shop: RefreshShop(); break;
                 case Page.Failed: RefreshFailed(); break;
             }
+
+            // El menú entra con un "pop"; al cambiar de página, la tarjeta rebota.
+            if (card != null && next != Page.None)
+            {
+                if (opening) Juice.PopIn(card, 0.3f);
+                else Juice.Punch(card, 0.04f, 0.2f);
+            }
+            if (next == Page.Result && isActiveAndEnabled) reveal = StartCoroutine(RevealResult(sim.LastResult));
+        }
+
+        Coroutine reveal;
+
+        /// <summary>Las estrellas aparecen una por una y la ganancia sube contando.</summary>
+        IEnumerator RevealResult(DayResult r)
+        {
+            for (int i = 0; i < stars.Length; i++) stars[i].transform.localScale = Vector3.zero;
+            resultTotal.text = "Ganancia del día: 0";
+            yield return new WaitForSeconds(0.2f);
+
+            for (int i = 0; i < stars.Length; i++)
+            {
+                stars[i].transform.localScale = Vector3.one;
+                Juice.PopIn(stars[i].transform, i < r.stars ? 0.35f : 0.2f);
+                yield return new WaitForSeconds(i < r.stars ? 0.22f : 0.08f);
+            }
+
+            const float count = 0.7f;
+            float t = 0f;
+            while (t < count)
+            {
+                t += Time.deltaTime;
+                resultTotal.text = "Ganancia del día: " + Mathf.RoundToInt(Mathf.Lerp(0f, r.earnings, t / count));
+                yield return null;
+            }
+            resultTotal.text = "Ganancia del día: " + r.earnings;
+            Juice.Punch(resultTotal.transform, 0.18f, 0.25f);
+            reveal = null;
         }
 
         void RefreshResult()
@@ -441,8 +488,8 @@ namespace ShokuPan.Game
             detail.textWrappingMode = TextWrappingModes.NoWrap;
             detail.overflowMode = TextOverflowModes.Ellipsis;
             detail.enableAutoSizing = true;
-            detail.fontSizeMin = 8f;
-            detail.fontSizeMax = 10.5f;
+            detail.fontSizeMin = 8f * UiFactory.FontSizeScale;
+            detail.fontSizeMax = 10.5f * UiFactory.FontSizeScale;
 
             if (owned)
             {

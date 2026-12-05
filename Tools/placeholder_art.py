@@ -317,6 +317,180 @@ def customer():
     return outline(img)
 
 
+# ---------------------------------------------------------------------------
+# Caminata en cuatro direcciones (GDD: "caminata en cuatro direcciones"). Cada vista tiene un
+# cuadro quieto (0) y dos pasos (1 y 2). La vista de perfil mira a la izquierda; a la derecha
+# se usa espejada.
+# ---------------------------------------------------------------------------
+
+PANTS = rgba("#4B4F63")
+HAIR = rgba("#5A3A28")
+MOUTH = rgba("#C98A6B")
+
+
+def legs_front(d, step, top, color, shoe):
+    """Piernas de frente o de espaldas: en cada paso un pie se levanta un píxel."""
+    left_up = step == 1
+    right_up = step == 2
+    box(d, 5, top, 2, (29 - top) if left_up else (30 - top), color)
+    box(d, 9, top, 2, (29 - top) if right_up else (30 - top), color)
+    box(d, 4, 29 if left_up else 30, 3, 1, shoe)
+    box(d, 9, 29 if right_up else 30, 3, 1, shoe)
+
+
+def baker_frame(view, step):
+    img, d = canvas(16, 32)
+    # Gorro de chef (igual en las tres vistas).
+    d.ellipse([4, 1, 11, 7], fill=WHITE)
+    box(d, 5, 6, 6, 3, WHITE)
+    box(d, 5, 8, 6, 1, SHADE)
+
+    if view == "side":
+        box(d, 5, 9, 5, 6, SKIN)                     # cabeza de perfil
+        d.point([(4, 12)], fill=SKIN)                # nariz
+        d.point([(6, 11)], fill=INK)                 # ojo
+        box(d, 9, 9, 2, 4, HAIR)                     # pelo de la nuca
+        box(d, 5, 15, 6, 10, WHITE)                  # chaqueta
+        box(d, 4, 17, 3, 9, ORANGE)                  # delantal, del lado de adelante
+        arm_x = {0: 8, 1: 6, 2: 10}[step]            # el brazo se balancea
+        box(d, arm_x, 16, 2, 6, WHITE)
+        box(d, arm_x, 22, 2, 1, SKIN)
+        if step == 0:
+            box(d, 6, 25, 2, 5, PANTS)
+            box(d, 8, 25, 2, 5, PANTS)
+            box(d, 5, 30, 3, 1, INK)
+            box(d, 8, 30, 3, 1, INK)
+        elif step == 1:                              # pierna de adelante estirada
+            box(d, 4, 25, 2, 5, PANTS)
+            box(d, 9, 25, 2, 5, PANTS)
+            box(d, 3, 30, 3, 1, INK)
+            box(d, 9, 30, 3, 1, INK)
+        else:                                        # las piernas se cruzan
+            box(d, 7, 25, 2, 5, PANTS)
+            box(d, 6, 25, 2, 4, PANTS)
+            box(d, 6, 30, 3, 1, INK)
+            box(d, 5, 29, 3, 1, INK)
+        return outline(img)
+
+    if view == "up":
+        box(d, 5, 9, 6, 5, HAIR)                     # nuca
+        box(d, 5, 14, 6, 1, SKIN)
+    else:
+        box(d, 5, 9, 6, 6, SKIN)                     # cara
+        d.point([(6, 11), (9, 11)], fill=INK)
+        box(d, 7, 13, 2, 1, MOUTH)
+
+    box(d, 3, 15, 10, 10, WHITE)                     # chaqueta
+    left_hand = 21 if step == 1 else (23 if step == 2 else 22)
+    right_hand = 23 if step == 1 else (21 if step == 2 else 22)
+    box(d, 2, 16, 1, left_hand - 16, WHITE)
+    box(d, 13, 16, 1, right_hand - 16, WHITE)
+    d.point([(2, left_hand), (13, right_hand)], fill=SKIN)
+
+    if view == "up":
+        box(d, 4, 20, 8, 1, ORANGE)                  # tiras del delantal con su moño
+        d.point([(7, 19), (8, 19), (7, 21), (8, 21), (6, 22), (9, 22)], fill=ORANGE)
+    else:
+        box(d, 5, 17, 6, 9, ORANGE)                  # delantal
+        box(d, 6, 15, 4, 2, ORANGE)
+
+    legs_front(d, step, 25, PANTS, INK)
+    return outline(img)
+
+
+def customer_layers(view, step):
+    """Cliente en dos capas: el cuerpo (pelo, piel, piernas) y la ropa en blanco para teñirla."""
+    body, bd = canvas(16, 32)
+    clothes, cd = canvas(16, 32)
+
+    bd.ellipse([4, 4, 11, 10], fill=HAIR)
+    if view == "up":
+        box(bd, 5, 8, 6, 5, HAIR)
+        box(bd, 5, 13, 6, 1, SKIN)
+    else:
+        box(bd, 5, 8, 6, 6, SKIN)
+        bd.point([(6, 10), (9, 10)], fill=INK)
+    left_hand = 21 if step == 1 else (23 if step == 2 else 22)
+    right_hand = 23 if step == 1 else (21 if step == 2 else 22)
+    bd.point([(2, left_hand), (13, right_hand)], fill=SKIN)
+    legs_front(bd, step, 25, SHADE_DARK, INK)
+
+    box(cd, 3, 14, 10, 11, WHITE)                    # ropa
+    box(cd, 2, 15, 1, left_hand - 15, WHITE)
+    box(cd, 13, 15, 1, right_hand - 15, WHITE)
+    if view != "up":
+        box(cd, 5, 16, 6, 1, SHADE)                  # cuello
+
+    # El contorno se calcula con las dos capas juntas y se queda en la capa del cuerpo.
+    whole = body.copy()
+    whole.alpha_composite(clothes)
+    edge = outline(whole)
+    body_px, edge_px, whole_px = body.load(), edge.load(), whole.load()
+    for y in range(32):
+        for x in range(16):
+            if whole_px[x, y][3] == 0 and edge_px[x, y][3] != 0:
+                body_px[x, y] = edge_px[x, y]
+    return body, clothes
+
+
+# ---------------------------------------------------------------------------
+# Partículas y gestos para el game feel (pequeños, en blanco para teñirlos desde el juego)
+# ---------------------------------------------------------------------------
+
+def p_spark():
+    img, d = canvas(5, 5)
+    d.point([(2, 0), (2, 1), (0, 2), (1, 2), (2, 2), (3, 2), (4, 2), (2, 3), (2, 4)], fill=WHITE)
+    return img
+
+
+def p_dust():
+    img, d = canvas(4, 4)
+    box(d, 1, 0, 2, 4, WHITE)
+    box(d, 0, 1, 4, 2, WHITE)
+    return img
+
+
+def p_bubble():
+    img, d = canvas(6, 6)
+    d.ellipse([0, 0, 5, 5], outline=WHITE)
+    d.point([(2, 1)], fill=WHITE)
+    return img
+
+
+def p_pixel():
+    img, d = canvas(2, 2, WHITE)
+    return img
+
+
+def emote_heart():
+    img, d = canvas(9, 8)
+    d.point([(1, 1), (2, 1), (5, 1), (6, 1)], fill=rgba("#FF6B81"))
+    box(d, 0, 2, 8, 2, rgba("#FF6B81"))
+    box(d, 1, 4, 6, 1, rgba("#FF6B81"))
+    box(d, 2, 5, 4, 1, rgba("#FF6B81"))
+    d.point([(3, 6), (4, 6)], fill=rgba("#FF6B81"))
+    d.point([(1, 2), (2, 2)], fill=rgba("#FFC2CC"))
+    return outline(img)
+
+
+def emote_note():
+    """Nota musical: el cliente se va contento."""
+    img, d = canvas(8, 10)
+    box(d, 4, 1, 1, 6, INK)
+    box(d, 5, 1, 2, 1, INK)
+    box(d, 6, 2, 1, 1, INK)
+    d.ellipse([1, 6, 4, 8], fill=INK)
+    return img
+
+
+def shadow():
+    """Sombra ovalada bajo los personajes."""
+    img = Image.new("RGBA", (14, 5), CLEAR)
+    d = ImageDraw.Draw(img)
+    d.ellipse([0, 0, 13, 4], fill=(40, 24, 14, 80))
+    return img
+
+
 def crown():
     img, d = canvas(12, 9)
     box(d, 2, 4, 8, 3, GOLD)
@@ -816,6 +990,8 @@ PIXEL = {
     "st_vitrina": st_vitrina, "st_counter": st_counter, "shelf": shelf,
     "filling_chorizo": filling_chorizo, "filling_chuleta": filling_chuleta,
     "filling_chorizo_tableno": filling_chorizo_tableno,
+    "p_spark": p_spark, "p_dust": p_dust, "p_bubble": p_bubble, "p_pixel": p_pixel,
+    "emote_heart": emote_heart, "emote_note": emote_note, "shadow": shadow,
     "baker": baker, "customer": customer, "crown": crown,
     "dough": dough, "dough_fermented": dough_fermented, "dough_spoiled": dough_spoiled,
     "tray": tray, "tray_buns": tray_buns, "bread": bread, "bag": bag,
@@ -842,6 +1018,16 @@ def generate():
         sprites[name] = save(make(), "Pixel", name)
     for name, make in BREADS.items():
         sprites[name] = save(make(), "Pixel", name)
+    for view in ("down", "up", "side"):
+        for step in range(3):
+            name = "baker_%s_%d" % (view, step)
+            sprites[name] = save(baker_frame(view, step), "Pixel", name)
+    for view in ("down", "up"):
+        for step in range(3):
+            body, clothes = customer_layers(view, step)
+            name = "customer_%s_%d" % (view, step)
+            sprites[name] = save(body, "Pixel", name)
+            sprites[name + "_ropa"] = save(clothes, "Pixel", name + "_ropa")
     for name, make in UI.items():
         sprites[name] = save(make(), "UI", name)
     # El sprite viejo de la mesa de moldeado por receta ya no se usa.
@@ -852,6 +1038,24 @@ def generate():
             os.remove(old + ".meta")
     print("sprites:", len(sprites), "->", OUT)
     return sprites
+
+
+def walk_sheet(sprites, path, scale=8):
+    """Hoja de la caminata: panadero (abajo, arriba, perfil) y clientes teñidos."""
+    sheet = Image.new("RGBA", (9 * 18 + 6 * 18, 36), rgba("#F0CC95"))
+    x = 2
+    for view in ("down", "up", "side"):
+        for step in range(3):
+            sheet.alpha_composite(sprites["baker_%s_%d" % (view, step)], (x, 2))
+            x += 18
+    for view in ("down", "up"):
+        for step in range(3):
+            frame = sprites["customer_%s_%d" % (view, step)].copy()
+            frame.alpha_composite(tint(sprites["customer_%s_%d_ropa" % (view, step)], "#7FB2E5"))
+            sheet.alpha_composite(frame, (x, 2))
+            x += 18
+    sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST).save(path)
+    print("hoja de caminata:", path)
 
 
 def bread_sheet(sprites, path, scale=8):
@@ -933,3 +1137,5 @@ if __name__ == "__main__":
         preview(made, sys.argv[sys.argv.index("--preview") + 1])
     if "--sheet" in sys.argv:
         bread_sheet(made, sys.argv[sys.argv.index("--sheet") + 1])
+    if "--walk" in sys.argv:
+        walk_sheet(made, sys.argv[sys.argv.index("--walk") + 1])

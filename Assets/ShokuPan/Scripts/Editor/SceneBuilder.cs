@@ -42,6 +42,18 @@ namespace ShokuPan.EditorTools
 
             GameDataAsset data = EnsureData();
             art = EnsureArtLibrary();
+
+            // Tipografía pixel de todo el juego (también la de los textos que se crean en juego).
+            TMPro.TMP_FontAsset font = FontSetup.Ensure();
+            if (font != null)
+            {
+                art.font = font;
+                art.fontOutline = FontSetup.OutlineMaterial(font);
+                EditorUtility.SetDirty(art);
+                FontSetup.MakeDefault(font);
+            }
+            UiFactory.UseFont(art);
+
             lit = AssetDatabase.LoadAssetAtPath<Material>(MaterialsPath + "Sprite-Lit-Default.mat");
             unlit = AssetDatabase.LoadAssetAtPath<Material>(MaterialsPath + "Sprite-Unlit-Default.mat");
             if (lit == null || unlit == null) Debug.LogWarning("[ShokuPan] No se encontraron los materiales de sprites de URP.");

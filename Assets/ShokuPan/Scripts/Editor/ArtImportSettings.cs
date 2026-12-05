@@ -37,8 +37,8 @@ namespace ShokuPan.EditorTools
             settings.spriteMeshType = SpriteMeshType.FullRect;   // necesario para dibujar pisos en mosaico
             settings.spriteExtrude = 0;
             settings.spriteGenerateFallbackPhysicsShape = false;
-            // Los personajes se apoyan en los pies; todo lo demás se coloca por su centro.
-            settings.spriteAlignment = (int)(name == "baker" || name == "customer"
+            // Los personajes (y sus cuadros de caminata) se apoyan en los pies; lo demás va por su centro.
+            settings.spriteAlignment = (int)(name.StartsWith("baker") || name.StartsWith("customer")
                 ? SpriteAlignment.BottomCenter
                 : SpriteAlignment.Center);
 

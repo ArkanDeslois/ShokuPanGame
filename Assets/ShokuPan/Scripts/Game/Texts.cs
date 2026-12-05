@@ -113,7 +113,7 @@ namespace ShokuPan.Game
                 case NewsKind.NewRecipe:
                     RecipeDef recipe = config.GetRecipe(news.recipeId);
                     if (recipe == null) return "";
-                    string text = recipe.origin + " · Precio: " + Coins(recipe.price);
+                    string text = recipe.origin + " - Precio: " + Coins(recipe.price);
                     if (!string.IsNullOrEmpty(recipe.howTo))
                     {
                         text += "\n" + recipe.howTo;

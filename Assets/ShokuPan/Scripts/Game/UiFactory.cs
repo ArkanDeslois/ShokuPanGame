@@ -8,6 +8,28 @@ namespace ShokuPan.Game
     /// <summary>Atajos para armar interfaz por código (en el editor al generar la escena y en juego).</summary>
     public static class UiFactory
     {
+        /// <summary>Tipografía de todo el juego (monogram); null = la de TextMeshPro por defecto.</summary>
+        public static TMP_FontAsset Font;
+        /// <summary>Material de la tipografía con contorno, para textos sobre fondos cargados.</summary>
+        public static Material OutlineMaterial;
+        /// <summary>
+        /// Los tamaños del código están pensados para LiberationSans; monogram tiene las mayúsculas
+        /// más bajas, así que se agrandan con este factor para que se lean igual.
+        /// </summary>
+        public static float FontSizeScale = 1f;
+
+        public static void UseFont(ArtLibrary art)
+        {
+            Font = art != null ? art.font : null;
+            OutlineMaterial = art != null ? art.fontOutline : null;
+            FontSizeScale = Font != null ? art.fontSizeScale : 1f;
+        }
+
+        /// <summary>Le pone contorno oscuro al texto (comparte un solo material, no rompe el batching).</summary>
+        public static void Outline(TMP_Text label)
+        {
+            if (OutlineMaterial != null && label != null) label.fontSharedMaterial = OutlineMaterial;
+        }
         public static RectTransform Rect(string name, Transform parent)
         {
             var go = new GameObject(name, typeof(RectTransform));
@@ -34,11 +56,13 @@ namespace ShokuPan.Game
         {
             RectTransform rt = Rect(name, parent);
             var label = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            if (Font != null) label.font = Font;
             label.text = text;
-            label.fontSize = size;
+            label.fontSize = size * FontSizeScale;
             label.color = color;
             label.alignment = align;
-            label.fontStyle = style;
+            // La fuente pixel no tiene negrita; la simulada se ve borrosa, así que se omite.
+            label.fontStyle = Font != null ? style & ~FontStyles.Bold : style;
             label.raycastTarget = false;
             label.textWrappingMode = TextWrappingModes.Normal;
             label.overflowMode = TextOverflowModes.Overflow;
@@ -63,6 +87,7 @@ namespace ShokuPan.Game
             navigation.mode = Navigation.Mode.None;
             button.navigation = navigation;
             if (onClick != null) button.onClick.AddListener(onClick);
+            image.gameObject.AddComponent<ButtonJuice>();
 
             TextMeshProUGUI text = Text("Label", image.transform, label, fontSize, labelColor, TextAlignmentOptions.Center, FontStyles.Bold);
             Stretch((RectTransform)text.transform);

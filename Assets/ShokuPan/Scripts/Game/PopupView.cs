@@ -9,6 +9,7 @@ namespace ShokuPan.Game
     public class PopupView : MonoBehaviour
     {
         public GameObject root;
+        public RectTransform card;
         public TextMeshProUGUI titleText;
         public TextMeshProUGUI bodyText;
         public Image icon;
@@ -28,10 +29,11 @@ namespace ShokuPan.Game
             UiFactory.Stretch((RectTransform)dim.transform);
             root = dim.gameObject;
 
-            Image card = UiFactory.Image("Tarjeta", dim.transform, panel, Palette.Paper, true);
-            UiFactory.Place((RectTransform)card.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(304f, 290f));
+            Image cardImage = UiFactory.Image("Tarjeta", dim.transform, panel, Palette.Paper, true);
+            card = (RectTransform)cardImage.transform;
+            UiFactory.Place(card, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(304f, 290f));
 
-            Image band = UiFactory.Image("Banda", card.transform, panel, Palette.Orange, true);
+            Image band = UiFactory.Image("Banda", card, panel, Palette.Orange, true);
             UiFactory.Band((RectTransform)band.transform, true, 0f, 44f);
             titleText = UiFactory.Text("Titulo", band.transform, "", 17f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
             UiFactory.Stretch(titleText.rectTransform, 8f, 8f);
@@ -67,6 +69,10 @@ namespace ShokuPan.Game
             icon.sprite = iconSprite;
             icon.color = iconColor;
             root.SetActive(true);
+
+            // Entra con un "pop" y el pan nuevo da un saltito.
+            if (card != null) Juice.PopIn(card, 0.3f);
+            if (icon.enabled) Juice.Hop(icon.transform, 10f, 0.5f, 2);
         }
 
         public void Hide()

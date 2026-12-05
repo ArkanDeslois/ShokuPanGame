@@ -11,7 +11,7 @@ namespace ShokuPan.Game
     /// la vitrina, los clientes con su pedido y paciencia, la flecha del tutorial y los efectos.
     /// No decide nada: todas las reglas viven en GameSim.
     /// </summary>
-    public class KitchenView : MonoBehaviour
+    public partial class KitchenView : MonoBehaviour
     {
         /// <summary>Unidades del canvas de mundo por unidad de mundo (2 por cada píxel de la pantalla base).</summary>
         public const float UiScale = 32f;
@@ -50,6 +50,12 @@ namespace ShokuPan.Game
         readonly Dictionary<string, Color> colors = new Dictionary<string, Color>();
 
         StationVisual vitrina;
+        Transform carryHolder;
+        static readonly Vector3 CarryHeight = new Vector3(0f, 2.3f, 0f);
+        // Cuadros de la caminata: [vista: 0 abajo, 1 arriba, 2 perfil][cuadro: 0 quieto, 1 y 2 pasos].
+        readonly Sprite[,] bakerFrames = new Sprite[3, 3];
+        readonly Sprite[,] customerFrames = new Sprite[2, 3];
+        readonly Sprite[,] customerClothes = new Sprite[2, 3];
         SpriteRenderer carriedItem;
         SpriteRenderer carriedBuns;
         SpriteRenderer carriedFood;
@@ -103,7 +109,9 @@ namespace ShokuPan.Game
         class CustomerVisual
         {
             public GameObject root;
+            public Transform figure;   // cuerpo, ropa y corona: lo que salta y se sacude
             public SpriteRenderer body;
+            public SpriteRenderer clothes;
             public SpriteRenderer crown;
             public RectTransform ui;
             public Image bubble;
@@ -158,6 +166,21 @@ namespace ShokuPan.Game
                 if (views[i].type == StationType.Vitrina) vitrina = visual;
             }
 
+            string[] facings = { "down", "up", "side" };
+            for (int v = 0; v < 3; v++)
+            {
+                for (int f = 0; f < 3; f++)
+                {
+                    bakerFrames[v, f] = art.TryGet("baker_" + facings[v] + "_" + f) ?? art.Get("baker");
+                    if (v < 2)
+                    {
+                        customerFrames[v, f] = art.TryGet("customer_" + facings[v] + "_" + f) ?? art.Get("customer");
+                        customerClothes[v, f] = art.TryGet("customer_" + facings[v] + "_" + f + "_ropa");
+                    }
+                }
+            }
+
+            Juice.ParticleMaterial = unlitMaterial;
             BuildPlayer();
             BuildHint();
             arrow = NewSprite("FlechaTutorial", dynamicRoot, "arrow", OrderFx + 10, false);
@@ -216,9 +239,13 @@ namespace ShokuPan.Game
         void BuildPlayer()
         {
             if (playerRoot == null) return;
+            SpriteRenderer shadow = NewSprite("Sombra", playerRoot, "shadow", OrderPlayer - 1, false);
+            shadow.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+
             var holder = new GameObject("Carga").transform;
             holder.SetParent(playerRoot, false);
-            holder.localPosition = new Vector3(0f, 2.3f, 0f);
+            holder.localPosition = CarryHeight;
+            carryHolder = holder;
 
             carriedItem = NewSprite("Objeto", holder, "dough", OrderPlayer + 2, true);
             carriedBuns = NewSprite("Bollos", holder, "tray_buns", OrderPlayer + 3, true);
@@ -265,6 +292,7 @@ namespace ShokuPan.Game
             RefreshHint(dt);
             RefreshTutorial(time);
             RefreshEffects(dt);
+            RefreshFeel(dt);
         }
 
         void RefreshStations(float time)
@@ -640,10 +668,7 @@ namespace ShokuPan.Game
             var g = new VitrinaGroup();
             g.back = NewSprite("PilaAtras", vitrina.view.transform, "bread", OrderCounterFront + 1, true);
             g.front = NewSprite("Pila", vitrina.view.transform, "bread", OrderCounterFront + 2, true);
-            g.count = NewLabel("Cuantos", 13f, Palette.Ink);
-            g.count.fontStyle = FontStyles.Bold;
-            g.count.outlineWidth = 0.25f;
-            g.count.outlineColor = new Color32(0xFF, 0xF4, 0xDC, 0xFF);
+            g.count = NewLabel("Cuantos", 13f, Palette.Cream);
             return g;
         }
 
@@ -654,14 +679,24 @@ namespace ShokuPan.Game
             playerRoot.position = new Vector3(p.pos.x, p.pos.y, 0f);
 
             bool working = p.station >= 0 && p.station < sim.Stations.Count && sim.Stations[p.station].playerWorking;
-            float bob = 0f;
-            if (p.moving) bob = Mathf.Abs(Mathf.Sin(time * 14f)) * 0.08f;
-            else if (working) bob = Mathf.Abs(Mathf.Sin(time * 22f)) * 0.04f;
+            float bob = working ? Mathf.Abs(Mathf.Sin(time * 22f)) * 0.04f : 0f;
 
             if (playerSprite != null)
             {
+                // Caminata en cuatro direcciones: la vista según hacia dónde mira, dos pasos al caminar.
+                int view;
+                bool flip = false;
+                if (Mathf.Abs(p.facing.x) > Mathf.Abs(p.facing.y))
+                {
+                    view = 2;
+                    flip = p.facing.x > 0f;   // el perfil está dibujado mirando a la izquierda
+                }
+                else view = p.facing.y > 0f ? 1 : 0;
+                int frame = p.moving ? 1 + (int)(time * 7f) % 2 : 0;
+
+                playerSprite.sprite = bakerFrames[view, frame];
+                playerSprite.flipX = flip;
                 playerSprite.transform.localPosition = new Vector3(0f, bob, 0f);
-                if (Mathf.Abs(p.facing.x) > 0.2f) playerSprite.flipX = p.facing.x < 0f;
             }
 
             RefreshCarried(p.carried);
@@ -759,11 +794,17 @@ namespace ShokuPan.Game
                     v.ui.gameObject.SetActive(false);
                 }
 
-                bool moving = (v.target - v.pos).sqrMagnitude > 0.0004f;
+                Vector2 step = v.target - v.pos;
+                bool moving = step.sqrMagnitude > 0.0004f;
                 v.pos = Vector2.MoveTowards(v.pos, v.target, 7f * dt);
-                float bob = moving ? Mathf.Abs(Mathf.Sin(time * 14f + kv.Key)) * 0.08f : 0f;
-                v.root.transform.position = new Vector3(v.pos.x, v.pos.y + bob, 0f);
+                v.root.transform.position = new Vector3(v.pos.x, v.pos.y, 0f);
                 v.ui.anchoredPosition = v.pos * UiScale;
+
+                // Entran de espaldas (suben hacia la tienda), se van de frente; en la fila miran al panadero.
+                int view = moving && step.y > 0f ? 1 : 0;
+                int frame = moving ? 1 + (int)(time * 7f + kv.Key) % 2 : 0;
+                v.body.sprite = customerFrames[view, frame];
+                if (v.clothes != null) v.clothes.sprite = customerClothes[view, frame];
 
                 if (!v.leaving) continue;
                 v.leaveTime += dt;
@@ -794,11 +835,25 @@ namespace ShokuPan.Game
             v.pos = new Vector2(QueueSpot(c.slot).x, layout.customerEntry.y);
             v.target = v.pos;
 
-            v.body = NewSprite("Cuerpo", v.root.transform, "customer", OrderCustomer, true);
-            v.body.color = Palette.CustomerTint(c.id);
+            SpriteRenderer shadow = NewSprite("Sombra", v.root.transform, "shadow", OrderCustomer - 1, false);
+            shadow.transform.localPosition = new Vector3(0f, 0.06f, 0f);
+
+            v.figure = new GameObject("Figura").transform;
+            v.figure.SetParent(v.root.transform, false);
+            v.body = NewSprite("Cuerpo", v.figure, "customer", OrderCustomer, true);
+            v.body.sprite = customerFrames[0, 0];
+            if (customerClothes[0, 0] != null)
+            {
+                // La ropa va en su propia capa: el color de cada cliente no tiñe la cara.
+                v.clothes = NewSprite("Ropa", v.figure, "customer", OrderCustomer + 1, true);
+                v.clothes.sprite = customerClothes[0, 0];
+                v.clothes.color = Palette.CustomerTint(c.id);
+            }
+            else v.body.color = Palette.CustomerTint(c.id);
+
             if (c.vip)
             {
-                v.crown = NewSprite("Corona", v.root.transform, "crown", OrderCustomer + 1, true);
+                v.crown = NewSprite("Corona", v.figure, "crown", OrderCustomer + 2, true);
                 v.crown.transform.localPosition = new Vector3(0f, 2.05f, 0f);
             }
 
@@ -840,6 +895,9 @@ namespace ShokuPan.Game
             fill.pivot = new Vector2(0f, 0.5f);
             fill.offsetMin = new Vector2(0f, 1f);
             fill.offsetMax = new Vector2(0f, -1f);
+
+            // Llega con su pedido: la burbuja aparece con un "pop".
+            Juice.PopIn(v.bubble.transform, 0.32f);
             return v;
         }
 
@@ -968,6 +1026,7 @@ namespace ShokuPan.Game
 
         public void OnEvent(GameEvent e)
         {
+            FeelEvent(e);
             switch (e.type)
             {
                 case GameEventType.DayStarted:
@@ -1042,8 +1101,9 @@ namespace ShokuPan.Game
         {
             var fx = new Fx();
             fx.text = NewLabel("FxTexto", 14f, color);
-            fx.text.fontStyle = FontStyles.Bold;
             fx.text.text = text;
+            fx.text.rectTransform.anchoredPosition = at * UiScale;   // nace en su lugar, no en el centro
+            Juice.PopIn(fx.text.transform, 0.2f);
             fx.go = fx.text.gameObject;
             fx.from = at;
             fx.to = at + Vector2.up * 0.9f;
@@ -1099,6 +1159,7 @@ namespace ShokuPan.Game
 
             for (int i = 0; i < effects.Count; i++) Destroy(effects[i].go);
             effects.Clear();
+            Juice.ClearParticles();
         }
 
         // ------------------------------------------------------------------
@@ -1162,6 +1223,7 @@ namespace ShokuPan.Game
         TextMeshProUGUI NewLabel(string name, float size, Color color)
         {
             TextMeshProUGUI label = UiFactory.Text(name, worldUi, "", size, color);
+            UiFactory.Outline(label);   // sobre el mundo se leen mejor con contorno
             label.textWrappingMode = TextWrappingModes.NoWrap;
             UiFactory.Place(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(120f, 20f));
             return label;

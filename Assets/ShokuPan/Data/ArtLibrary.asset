@@ -131,3 +131,62 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 71c0262d0d251d144afb02089077526d, type: 3}
   - name: st_matcha
     sprite: {fileID: 21300000, guid: fca22f44a34b12d44993289de24148d7, type: 3}
+  - name: baker_down_0
+    sprite: {fileID: 21300000, guid: e48806bfc32b70e488d2d0dbc8238b34, type: 3}
+  - name: baker_down_1
+    sprite: {fileID: 21300000, guid: 8730f52433843e14981d36245828482f, type: 3}
+  - name: baker_down_2
+    sprite: {fileID: 21300000, guid: 30166bcc70d24eb4f94eeb618bd60370, type: 3}
+  - name: baker_side_0
+    sprite: {fileID: 21300000, guid: 2fa3a615359e3834ea11c5201f462bdb, type: 3}
+  - name: baker_side_1
+    sprite: {fileID: 21300000, guid: 6e32fcf038c5cf94695de5a7ed4e0a7f, type: 3}
+  - name: baker_side_2
+    sprite: {fileID: 21300000, guid: b65f61b29265c894b8a749e4b9f45649, type: 3}
+  - name: baker_up_0
+    sprite: {fileID: 21300000, guid: 8ca00ffa5540b6349bf64dd77eca258f, type: 3}
+  - name: baker_up_1
+    sprite: {fileID: 21300000, guid: 326697aaf6409d843b1d46ec0658b8a5, type: 3}
+  - name: baker_up_2
+    sprite: {fileID: 21300000, guid: 867cdaa8170e6a54187fdf779113411b, type: 3}
+  - name: customer_down_0
+    sprite: {fileID: 21300000, guid: 1fe1c7959a0aad9499605e4b433333db, type: 3}
+  - name: customer_down_0_ropa
+    sprite: {fileID: 21300000, guid: 617c395c197e2274fba4a6c1d64b7161, type: 3}
+  - name: customer_down_1
+    sprite: {fileID: 21300000, guid: bc0e9f58aa543824f8d6ddcb9472d685, type: 3}
+  - name: customer_down_1_ropa
+    sprite: {fileID: 21300000, guid: 0857341cb431395408e92b7d421272e2, type: 3}
+  - name: customer_down_2
+    sprite: {fileID: 21300000, guid: df11aee80fffeaf4ca09d5bb02c688d1, type: 3}
+  - name: customer_down_2_ropa
+    sprite: {fileID: 21300000, guid: 0c15c48ff9760534caca621292ccb7e9, type: 3}
+  - name: customer_up_0
+    sprite: {fileID: 21300000, guid: 747a19f87090f5b41a2cea1a7bef515a, type: 3}
+  - name: customer_up_0_ropa
+    sprite: {fileID: 21300000, guid: 7dd3ad694d9d7474a9da8983b2b1204d, type: 3}
+  - name: customer_up_1
+    sprite: {fileID: 21300000, guid: 213500b342e62014caaa719a16ebfffb, type: 3}
+  - name: customer_up_1_ropa
+    sprite: {fileID: 21300000, guid: 150d0a3e38430c54b9ba84aaf46d0a28, type: 3}
+  - name: customer_up_2
+    sprite: {fileID: 21300000, guid: 81da31dbd0cc0874b99bfea405354e48, type: 3}
+  - name: customer_up_2_ropa
+    sprite: {fileID: 21300000, guid: 236f724aaf13d6d4dbccc057cf9337bb, type: 3}
+  - name: emote_heart
+    sprite: {fileID: 21300000, guid: 61e0bd6eca8cfa740b0157e9981be946, type: 3}
+  - name: emote_note
+    sprite: {fileID: 21300000, guid: bd6fe1c1e2f17c14dba2cf7a0e21f1a8, type: 3}
+  - name: p_bubble
+    sprite: {fileID: 21300000, guid: 89f5add1b0b386d4a951c563df1675f8, type: 3}
+  - name: p_dust
+    sprite: {fileID: 21300000, guid: 614eb1d91dc2f6b4982a9ac03a123c73, type: 3}
+  - name: p_pixel
+    sprite: {fileID: 21300000, guid: f0aede7b6ec41b842861ef88fb632a6b, type: 3}
+  - name: p_spark
+    sprite: {fileID: 21300000, guid: 856a701a237509841a147bd1e29115f0, type: 3}
+  - name: shadow
+    sprite: {fileID: 21300000, guid: cf75b66d7b2a8c442b1a7fb69adfee60, type: 3}
+  font: {fileID: 11400000, guid: 1aeaf35df7608f142967e3d9acbd18e9, type: 2}
+  fontOutline: {fileID: 6628275366158663257, guid: 1aeaf35df7608f142967e3d9acbd18e9, type: 2}
+  fontSizeScale: 1.6

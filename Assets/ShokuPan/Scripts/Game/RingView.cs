@@ -12,6 +12,7 @@ namespace ShokuPan.Game
     {
         readonly RectTransform root;
         readonly Image fill;
+        float punch;
 
         public RingView(RectTransform parent, Sprite ring, Sprite ringBack, float size)
         {
@@ -34,6 +35,17 @@ namespace ShokuPan.Game
         public void SetWorldPosition(Vector2 world)
         {
             root.anchoredPosition = world * KitchenView.UiScale;
+        }
+
+        public Vector2 WorldPosition
+        {
+            get { return root.anchoredPosition / KitchenView.UiScale; }
+        }
+
+        /// <summary>"Pop" del anillo cuando se completa.</summary>
+        public void Punch()
+        {
+            punch = 1f;
         }
 
         public void Show(RingState state, float fraction, float time)
@@ -59,6 +71,11 @@ namespace ShokuPan.Game
                     fill.fillAmount = fraction;
                     scale = 1f + 0.12f * Mathf.Abs(Mathf.Sin(time * 10f));
                     break;
+            }
+            if (punch > 0f)
+            {
+                scale *= 1f + 0.45f * Mathf.Sin(punch * Mathf.PI) * punch;
+                punch = Mathf.Max(0f, punch - Time.deltaTime * 4f);
             }
             root.localScale = new Vector3(scale, scale, 1f);
         }
