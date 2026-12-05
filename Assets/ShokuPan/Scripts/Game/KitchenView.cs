@@ -546,7 +546,7 @@ namespace ShokuPan.Game
 
                 case StationType.Counter:
                     // Debajo del mostrador, donde ya no hay clientes, para no tapar al panadero.
-                    SetLabel(s.label, sim.Phase == Phase.Cleanup ? "Cerrar caja" : "",
+                    SetLabel(s.label, sim.Phase == Phase.Cleanup ? Texts.CloseRegisterLabel : "",
                              s.center + new Vector2(0f, -s.view.bodySize.y * 0.5f - 0.5f));
                     break;
             }
@@ -1129,7 +1129,7 @@ namespace ShokuPan.Game
                         Vector2 at = stations[e.station].center + new Vector2(0f, 0.3f);
                         Fx fx = SpriteFx("smoke", at, at + Vector2.up * 0.9f, 0.7f, 0f);
                         fx.fade = true;
-                        if (e.type == GameEventType.BreadDiscarded) TextFx("-" + e.amount + " panes", at + Vector2.up * 0.5f, Palette.Cream);
+                        if (e.type == GameEventType.BreadDiscarded) TextFx(Texts.BreadLost(e.amount), at + Vector2.up * 0.5f, Palette.Cream);
                     }
                     break;
 
@@ -1140,7 +1140,7 @@ namespace ShokuPan.Game
 
                 case GameEventType.TrayWashed:
                     if (e.station >= 0 && e.station < stations.Count)
-                        TextFx("limpia", stations[e.station].center + new Vector2(0.4f, 1.3f), Palette.Cream);
+                        TextFx(Texts.TrayClean, stations[e.station].center + new Vector2(0.4f, 1.3f), Palette.Cream);
                     break;
             }
         }

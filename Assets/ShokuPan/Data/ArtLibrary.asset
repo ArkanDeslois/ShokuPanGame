@@ -241,6 +241,22 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: e63f3291d478eca40bbecbb8bf320711, type: 3}
   - name: ui_next
     sprite: {fileID: 21300000, guid: 16b04ccb23b20e241ac0ca37276d5396, type: 3}
+  - name: icon_language
+    sprite: {fileID: 21300000, guid: f1150861f80e5be4692664f5df9108b2, type: 3}
+  - name: icon_music
+    sprite: {fileID: 21300000, guid: a2933b45b5911c54a990842c7246eae5, type: 3}
+  - name: icon_music_off
+    sprite: {fileID: 21300000, guid: 7e8a2780832d9114cafa2632e525496c, type: 3}
+  - name: icon_sound
+    sprite: {fileID: 21300000, guid: f3ea0c4f7ba8f68479a23dcdf021101b, type: 3}
+  - name: icon_sound_off
+    sprite: {fileID: 21300000, guid: 44e5fbcf2bc97be47bc35fad86c3a9d5, type: 3}
+  - name: icon_vibration
+    sprite: {fileID: 21300000, guid: b91ab1b5c94cb044e8e31e253c5f0fbc, type: 3}
+  - name: icon_vibration_off
+    sprite: {fileID: 21300000, guid: 453bfa7afc32c714399cd43bc97ddbd0, type: 3}
+  - name: ui_gear
+    sprite: {fileID: 21300000, guid: 37e68fc7bc30fdd4692eef72aba58a18, type: 3}
   font: {fileID: 11400000, guid: 1aeaf35df7608f142967e3d9acbd18e9, type: 2}
   fontOutline: {fileID: 6628275366158663257, guid: 1aeaf35df7608f142967e3d9acbd18e9, type: 2}
   fontSizeScale: 1.6

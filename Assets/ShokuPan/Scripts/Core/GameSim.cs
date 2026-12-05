@@ -131,9 +131,12 @@ namespace ShokuPan.Core
         /// <summary>Clientes que faltan por irse (en fila o por llegar).</summary>
         public int CustomersLeft { get { return pending.Count + Queue.Count; } }
 
+        /// <summary>Pausa pedida desde fuera del juego (el menú de ajustes): el día se detiene hasta quitarla.</summary>
+        public bool UserPaused { get; set; }
+
         public bool IsPaused
         {
-            get { return Phase == Phase.Closing || Phase == Phase.Failed || PendingNews.Count > 0; }
+            get { return UserPaused || Phase == Phase.Closing || Phase == Phase.Failed || PendingNews.Count > 0; }
         }
 
         /// <summary>Ya se puede cerrar el día parándose en la caja.</summary>
@@ -350,7 +353,8 @@ namespace ShokuPan.Core
                 maxOrderSize = 1,
                 normalPatience = table != null ? table.normalPatience : 60f,
                 note = "Tutorial de la abuela",
-                popup = ""
+                popup = "",
+                popupEn = ""
             };
         }
 
@@ -613,7 +617,7 @@ namespace ShokuPan.Core
             if (Save.day == r.vipFirstDay) AddNews("vip", NewsKind.Vip, null, null);
 
             if (DayDef != null && DayDef.day == Save.day && !string.IsNullOrEmpty(DayDef.popup))
-                AddNews("day:" + Save.day, NewsKind.DayNote, null, DayDef.popup);
+                AddNews("day:" + Save.day, NewsKind.DayNote, null, DayDef.popup);   // el texto se elige por idioma al mostrarla
 
             if (Save.failStreak >= r.failsBeforeRelief)
                 AddNews("relief:" + Save.day + ":" + Save.failStreak, NewsKind.Relief, null, null);
@@ -622,7 +626,7 @@ namespace ShokuPan.Core
         void AddNews(string key, NewsKind kind, string recipeId, string text)
         {
             if (Save.seenNews.Contains(key)) return;
-            PendingNews.Add(new NewsItem { key = key, kind = kind, recipeId = recipeId, text = text });
+            PendingNews.Add(new NewsItem { key = key, kind = kind, recipeId = recipeId, text = text, day = Save.day });
         }
 
         // ------------------------------------------------------------------

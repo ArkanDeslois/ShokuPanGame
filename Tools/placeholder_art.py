@@ -684,6 +684,104 @@ def ui_next():
 
 
 # ---------------------------------------------------------------------------
+# Ajustes: engranaje e íconos de música, efectos, vibración e idioma (12 × 12)
+# ---------------------------------------------------------------------------
+
+ICON_OFF = rgba("#B8AE9C")
+
+
+GEAR = [
+    ".....XX.....",
+    ".XX..XX..XX.",
+    ".XXXXXXXXXX.",
+    "..XXX..XXX..",
+    "..XX....XX..",
+    "XXXX....XXXX",
+    "XXXX....XXXX",
+    "..XX....XX..",
+    "..XXX..XXX..",
+    ".XXXXXXXXXX.",
+    ".XX..XX..XX.",
+    ".....XX.....",
+]
+
+
+def ui_gear():
+    """Engranaje de los ajustes, claro para ir sobre el botón oscuro (llega al borde: sin contorno)."""
+    img, d = canvas(12, 12)
+    px = img.load()
+    for y, row in enumerate(GEAR):
+        for x, c in enumerate(row):
+            if c == "X":
+                px[x, y] = CREAM if x + y < 13 else rgba("#E9D9B8")   # la mitad de abajo, un poco en sombra
+    return img
+
+
+def slash(img):
+    """Raya roja de "apagado", encima del dibujo ya contorneado."""
+    d = ImageDraw.Draw(img)
+    d.line([10, 1, 1, 10], fill=RED)
+    d.line([10, 2, 2, 10], fill=rgba("#A93A36"))
+    return img
+
+
+def icon_music(off=False):
+    """Nota musical (corchea)."""
+    img, d = canvas(12, 12)
+    color = ICON_OFF if off else ORANGE
+    box(d, 6, 1, 1, 7, color)               # plica
+    box(d, 7, 1, 2, 1, color)               # bandera
+    box(d, 8, 2, 2, 1, color)
+    d.point([(9, 3)], fill=color)
+    d.ellipse([2, 6, 6, 9], fill=color)     # cabeza
+    d.point([(3, 7)], fill=WHITE if off else GOLD_HI)
+    img = outline(img)
+    return slash(img) if off else img
+
+
+def icon_sound(off=False):
+    """Parlante con ondas (o con raya si está apagado)."""
+    img, d = canvas(12, 12)
+    color = ICON_OFF if off else ORANGE
+    box(d, 1, 4, 2, 4, color)                       # caja
+    d.polygon([(3, 4), (6, 1), (6, 10), (3, 7)], fill=color)
+    img = outline(img)
+    if off:
+        return slash(img)
+    d = ImageDraw.Draw(img)
+    d.point([(8, 4), (9, 5), (9, 6), (8, 7)], fill=INK)                                # onda corta
+    d.point([(9, 2), (10, 3), (11, 4), (11, 5), (11, 6), (11, 7), (10, 8), (9, 9)], fill=INK)   # onda larga
+    return img
+
+
+def icon_vibration(off=False):
+    """Teléfono vibrando: rayitas a los lados."""
+    img, d = canvas(12, 12)
+    color = ICON_OFF if off else ORANGE
+    box(d, 4, 1, 4, 10, color)
+    box(d, 5, 2, 2, 6, rgba("#E8E2D6") if off else WHITE)        # pantalla
+    d.point([(5, 9), (6, 9)], fill=INK)                           # botón
+    img = outline(img)
+    if off:
+        return slash(img)
+    d = ImageDraw.Draw(img)
+    d.point([(1, 3), (0, 4), (1, 5), (0, 6), (1, 7)], fill=INK)
+    d.point([(10, 3), (11, 4), (10, 5), (11, 6), (10, 7)], fill=INK)
+    return img
+
+
+def icon_language():
+    """Globo terráqueo: el idioma."""
+    img, d = canvas(12, 12)
+    d.ellipse([1, 1, 10, 10], fill=WATER)
+    d.ellipse([3, 1, 8, 10], outline=rgba("#3E86B5"))      # meridiano
+    box(d, 1, 5, 10, 1, rgba("#3E86B5"))                   # ecuador
+    box(d, 5, 1, 1, 10, rgba("#3E86B5"))
+    d.point([(3, 3), (4, 3), (7, 7), (8, 7), (7, 8)], fill=GREEN)   # tierra
+    return outline(img)
+
+
+# ---------------------------------------------------------------------------
 # Partículas y gestos para el game feel (pequeños, en blanco para teñirlos desde el juego)
 # ---------------------------------------------------------------------------
 
@@ -1251,6 +1349,10 @@ PIXEL = {
     "tray_clean": lambda: tray_icon(False), "tray_dirty": lambda: tray_icon(True),
     "sign": sign, "noren": noren,
     "grandma_face": grandma_face, "dialog": dialog, "ui_next": ui_next,
+    "ui_gear": ui_gear, "icon_music": icon_music, "icon_music_off": lambda: icon_music(True),
+    "icon_sound": icon_sound, "icon_sound_off": lambda: icon_sound(True),
+    "icon_vibration": icon_vibration, "icon_vibration_off": lambda: icon_vibration(True),
+    "icon_language": icon_language,
 }
 
 UI = {

@@ -16,6 +16,7 @@ namespace ShokuPan.Game
         public Button okButton;
 
         Action onOk;
+        TextMeshProUGUI okLabel;
 
         public bool IsOpen { get { return root != null && root.activeSelf; } }
 
@@ -49,7 +50,7 @@ namespace ShokuPan.Game
             body.offsetMin = new Vector2(16f, 56f);
             body.offsetMax = new Vector2(-16f, -120f);
 
-            okButton = UiFactory.Button("Listo", card.transform, panel, "¡Vamos!", 16f, Palette.Orange, Color.white);
+            okButton = UiFactory.Button("Listo", card.transform, panel, Texts.PopupOk, 16f, Palette.Orange, Color.white);
             UiFactory.Place((RectTransform)okButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(150f, 38f));
 
             root.SetActive(false);
@@ -63,8 +64,7 @@ namespace ShokuPan.Game
         public void Show(string title, string body, Sprite iconSprite, Color iconColor, Action onOk)
         {
             this.onOk = onOk;
-            titleText.text = title;
-            bodyText.text = body;
+            SetTexts(title, body);
             icon.enabled = iconSprite != null;
             icon.sprite = iconSprite;
             icon.color = iconColor;
@@ -73,6 +73,15 @@ namespace ShokuPan.Game
             // Entra con un "pop" y el pan nuevo da un saltito.
             if (card != null) Juice.PopIn(card, 0.3f);
             if (icon.enabled) Juice.Hop(icon.transform, 10f, 0.5f, 2);
+        }
+
+        /// <summary>Cambia los textos sin volver a animar la ventana (al cambiar de idioma).</summary>
+        public void SetTexts(string title, string body)
+        {
+            titleText.text = title;
+            bodyText.text = body;
+            if (okLabel == null && okButton != null) okLabel = okButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            if (okLabel != null) okLabel.text = Texts.PopupOk;
         }
 
         public void Hide()

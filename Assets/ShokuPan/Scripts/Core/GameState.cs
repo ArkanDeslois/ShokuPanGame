@@ -429,6 +429,8 @@ namespace ShokuPan.Core
         public NewsKind kind;
         public string recipeId;
         public string text;
+        /// <summary>Día en que apareció (para buscar el texto del día en el idioma del jugador).</summary>
+        public int day;
     }
 
     public enum GameEventType

@@ -76,10 +76,12 @@ namespace ShokuPan.EditorTools
             ClosingMenuView closing;
             PopupView popup;
             DialogueView dialogue;
-            BuildInterface(camera, out hud, out joystick, out closing, out popup, out dialogue);
+            SettingsView settings;
+            BuildInterface(camera, out hud, out joystick, out closing, out popup, out dialogue, out settings);
 
             var game = new GameObject("Juego");
             Sfx sfx = game.AddComponent<Sfx>();
+            MusicPlayer music = BuildMusic(game.transform);
             PhaseLighting lighting = game.AddComponent<PhaseLighting>();
             lighting.globalLight = global;
             lighting.lamps = lamps.ToArray();
@@ -94,8 +96,10 @@ namespace ShokuPan.EditorTools
             controller.popup = popup;
             controller.closingMenu = closing;
             controller.dialogue = dialogue;
+            controller.settings = settings;
             controller.lighting = lighting;
             controller.sfx = sfx;
+            controller.music = music;
 
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -352,7 +356,8 @@ namespace ShokuPan.EditorTools
         // ------------------------------------------------------------------
 
         static void BuildInterface(Camera camera, out HudView hud, out JoystickView joystick,
-                                   out ClosingMenuView closing, out PopupView popup, out DialogueView dialogue)
+                                   out ClosingMenuView closing, out PopupView popup, out DialogueView dialogue,
+                                   out SettingsView settings)
         {
             var go = new GameObject("Interfaz", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.layer = LayerMask.NameToLayer("UI");
@@ -396,6 +401,42 @@ namespace ShokuPan.EditorTools
             UiFactory.Stretch(dialogueRect);
             dialogue = dialogueRect.gameObject.AddComponent<DialogueView>();
             dialogue.Build(art);
+
+            // Los ajustes, encima de todo: el engranaje se puede tocar en cualquier momento.
+            RectTransform settingsRect = UiFactory.Rect("Ajustes", go.transform);
+            UiFactory.Stretch(settingsRect);
+            settingsRect.gameObject.AddComponent<SafeAreaFitter>();
+            settings = settingsRect.gameObject.AddComponent<SettingsView>();
+            settings.Build(art);
+        }
+
+        /// <summary>
+        /// La música: las pistas de Assets/ShokuPan/Audio/Music, por nombre de archivo (abuela, cocina,
+        /// lleno, cierre). Si falta alguna, ese momento queda en silencio (lleno usa cocina).
+        /// </summary>
+        static MusicPlayer BuildMusic(Transform parent)
+        {
+            var go = new GameObject("Música");
+            go.transform.SetParent(parent, false);
+            MusicPlayer music = go.AddComponent<MusicPlayer>();
+
+            var clips = new Dictionary<string, AudioClip>();
+            if (AssetDatabase.IsValidFolder(AudioImportSettings.MusicFolder))
+            {
+                foreach (string guid in AssetDatabase.FindAssets("t:AudioClip", new[] { AudioImportSettings.MusicFolder }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    var clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+                    if (clip != null) clips[Path.GetFileNameWithoutExtension(path).ToLowerInvariant()] = clip;
+                }
+            }
+            AudioClip found;
+            music.grandma = clips.TryGetValue("abuela", out found) ? found : null;
+            music.kitchen = clips.TryGetValue("cocina", out found) ? found : null;
+            music.rush = clips.TryGetValue("lleno", out found) ? found : null;
+            music.closing = clips.TryGetValue("cierre", out found) ? found : null;
+            if (clips.Count == 0) Debug.LogWarning("[ShokuPan] No hay música en " + AudioImportSettings.MusicFolder + ".");
+            return music;
         }
 
         // ------------------------------------------------------------------

@@ -81,10 +81,23 @@ namespace ShokuPan.Game
             }
         }
 
+        /// <summary>Muestra del volumen al cambiarlo en los ajustes.</summary>
+        public void Preview()
+        {
+            Play(buy);
+        }
+
+        /// <summary>Toque de un botón de los ajustes.</summary>
+        public void Tap()
+        {
+            Play(pick, 0.8f);
+        }
+
         void Play(AudioClip clip, float scale = 1f)
         {
-            if (muted || clip == null || source == null) return;
-            source.PlayOneShot(clip, volume * scale);
+            float level = muted ? 0f : volume * scale * GameSettings.SfxVolume;   // el volumen de los ajustes
+            if (level <= 0f || clip == null || source == null) return;
+            source.PlayOneShot(clip, level);
         }
 
         /// <summary>Notas seguidas, cada una con ataque corto y caída exponencial.</summary>

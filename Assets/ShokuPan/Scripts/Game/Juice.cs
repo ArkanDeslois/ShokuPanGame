@@ -63,7 +63,7 @@ namespace ShokuPan.Game
         public static void Punch(Transform t, float amount = 0.2f, float duration = 0.22f)
         {
             if (t == null) return;
-            Tween tw = Get().Start(t, Channel.Scale, Kind.Punch, duration);
+            Tween tw = Get().StartTween(t, Channel.Scale, Kind.Punch, duration);
             tw.amount = amount;
         }
 
@@ -71,7 +71,7 @@ namespace ShokuPan.Game
         public static void Squash(Transform t, float x, float y, float duration = 0.18f)
         {
             if (t == null) return;
-            Tween tw = Get().Start(t, Channel.Scale, Kind.Squash, duration);
+            Tween tw = Get().StartTween(t, Channel.Scale, Kind.Squash, duration);
             tw.squash = new Vector2(x, y);
         }
 
@@ -79,14 +79,14 @@ namespace ShokuPan.Game
         public static void PopIn(Transform t, float duration = 0.28f)
         {
             if (t == null) return;
-            Get().Start(t, Channel.Scale, Kind.PopIn, duration);
+            Get().StartTween(t, Channel.Scale, Kind.PopIn, duration);
         }
 
         /// <summary>Saltito (o varios) hacia arriba, en posición local.</summary>
         public static void Hop(Transform t, float height = 0.25f, float duration = 0.3f, int hops = 1)
         {
             if (t == null) return;
-            Tween tw = Get().Start(t, Channel.Position, Kind.Hop, duration);
+            Tween tw = Get().StartTween(t, Channel.Position, Kind.Hop, duration);
             tw.amount = height;
             tw.hops = Mathf.Max(1, hops);
         }
@@ -95,7 +95,7 @@ namespace ShokuPan.Game
         public static void Shake(Transform t, float amount = 0.08f, float duration = 0.3f)
         {
             if (t == null) return;
-            Tween tw = Get().Start(t, Channel.Position, Kind.Shake, duration);
+            Tween tw = Get().StartTween(t, Channel.Position, Kind.Shake, duration);
             tw.amount = amount;
         }
 
@@ -104,7 +104,7 @@ namespace ShokuPan.Game
         {
             if (t == null) return;
             Juice j = Get();
-            Tween tw = j.Start(t, Channel.Position, Kind.FlyLocal, duration);
+            Tween tw = j.StartTween(t, Channel.Position, Kind.FlyLocal, duration);
             tw.from = fromLocal;
             tw.to = toLocal;
             tw.arc = arc;
@@ -112,7 +112,7 @@ namespace ShokuPan.Game
             t.localPosition = fromLocal;
         }
 
-        Tween Start(Transform t, Channel channel, Kind kind, float duration)
+        Tween StartTween(Transform t, Channel channel, Kind kind, float duration)
         {
             // Una sola animación por canal y transform; la base se conserva para no acumular deriva.
             for (int i = tweens.Count - 1; i >= 0; i--)

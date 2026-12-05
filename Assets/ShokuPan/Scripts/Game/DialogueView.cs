@@ -146,6 +146,26 @@ namespace ShokuPan.Game
         public void Bind(Sfx sfx)
         {
             this.sfx = sfx;
+            if (nameText != null) nameText.text = Texts.GrandmaName;
+        }
+
+        /// <summary>
+        /// Cambió el idioma: el nombre y, si hay páginas o historia esperando, la página actual se
+        /// vuelven a escribir con el texto nuevo (mismas páginas, en el otro idioma).
+        /// </summary>
+        public void Relocalize(string[] samePages)
+        {
+            if (nameText != null) nameText.text = Texts.GrandmaName;
+            if (!IsBlocking || pages == null || samePages == null || samePages.Length != pages.Length) return;
+            pages = samePages;
+            bool complete = typed >= total;
+            StartText(CurrentLabel, pages[page]);
+            if (complete)
+            {
+                typed = total;
+                pause = 0f;
+                CurrentLabel.maxVisibleCharacters = total;
+            }
         }
 
         void Awake()

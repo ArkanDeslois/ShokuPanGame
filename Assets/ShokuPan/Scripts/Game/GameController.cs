@@ -27,8 +27,10 @@ namespace ShokuPan.Game
         public PopupView popup;
         public ClosingMenuView closingMenu;
         public DialogueView dialogue;
+        public SettingsView settings;
         public PhaseLighting lighting;
         public Sfx sfx;
+        public MusicPlayer music;
 
         [Header("Pruebas")]
         [Tooltip("El bot juega solo: modo demo y pruebas automáticas.")]
@@ -56,6 +58,8 @@ namespace ShokuPan.Game
             public SaveState save;
             /// <summary>La partida nueva empieza con el tutorial de la abuela (como la del jugador).</summary>
             public bool grandmaTutorial = true;
+            /// <summary>Idioma con el que arranca (las pruebas no leen ni guardan los ajustes del editor).</summary>
+            public Language language = Language.Spanish;
         }
 
         public static Overrides TestOverrides;
@@ -86,6 +90,9 @@ namespace ShokuPan.Game
                 withTutorial = TestOverrides.grandmaTutorial;
             }
 
+            // Los ajustes del jugador (idioma, volumen, vibración) van antes de que las vistas escriban.
+            GameSettings.Load(!ignoreSave, TestOverrides != null ? TestOverrides.language : (Language?)null);
+
             GameConfig config = data != null && !data.IsOutdated ? data.config : GameConfig.CreateDefault();
             if (data != null && data.IsOutdated)
                 Debug.LogWarning("[ShokuPan] GameData es de una versión anterior; se usan las tablas por defecto. "
@@ -108,7 +115,9 @@ namespace ShokuPan.Game
             if (dialogue != null) dialogue.Bind(sfx);
             kitchen.Bind(Sim, art, hud, dialogue, layout != null ? layout.stations : new List<StationView>());
             closingMenu.Bind(Sim, art, sfx);
+            if (settings != null) settings.Bind(art, sfx);
             popup.Hide();
+            Loc.Changed += OnLanguageChanged;
 
             Sim.Resume();
             if (lighting != null) lighting.Apply(Sim.Phase, 0f, true);
@@ -117,6 +126,7 @@ namespace ShokuPan.Game
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
+            Loc.Changed -= OnLanguageChanged;
             Time.timeScale = 1f;
         }
 
@@ -125,7 +135,13 @@ namespace ShokuPan.Game
             if (Sim == null) return;
             if (!Mathf.Approximately(Time.timeScale, timeScale)) Time.timeScale = timeScale;
 
+            // Con los ajustes abiertos el día se detiene; durante la historia no hay engranaje.
+            bool settingsOpen = settings != null && settings.IsOpen;
+            Sim.UserPaused = settingsOpen;
+            if (settings != null) settings.SetGearVisible(dialogue == null || !dialogue.ShowingStory);
+
             SyncMenus();
+            if (music != null) music.SetCue(CueNow());
 
             // Pasos cortos para que el juego se comporte igual aunque el frame sea largo o esté acelerado.
             float remaining = Mathf.Min(Time.deltaTime, 0.5f);
@@ -151,6 +167,7 @@ namespace ShokuPan.Game
             for (int i = 0; i < events.Count; i++)
             {
                 if (sfx != null) sfx.Play(events[i]);
+                Haptics.Play(events[i], Sim);
                 kitchen.OnEvent(events[i]);
                 hud.OnEvent(events[i]);
             }
@@ -193,7 +210,34 @@ namespace ShokuPan.Game
 
             bool menuOpen = popup.IsOpen || closingMenu.IsOpen || (dialogue != null && dialogue.IsBlocking);
             if (!menuOpen) menuTimer = 0f;
-            else if (botPlays) BotMenus();
+            else if (botPlays && (settings == null || !settings.IsOpen)) BotMenus();
+        }
+
+        /// <summary>
+        /// La música de cada momento: la abuela en el tutorial (y su historia), cocina en la
+        /// preparación, lleno con la tienda abierta y cierre al cerrar el local y en el menú del cierre.
+        /// </summary>
+        MusicCue CueNow()
+        {
+            DayResult result = Sim.LastResult;
+            if (Sim.InTutorial || (Sim.Phase == Phase.Closing && result != null && result.tutorial)) return MusicCue.Grandma;
+            switch (Sim.Phase)
+            {
+                case Phase.Prep: return MusicCue.Kitchen;
+                case Phase.Open: return MusicCue.Rush;
+                default: return MusicCue.Closing;   // cerrar el local, el menú del cierre y el día perdido
+            }
+        }
+
+        /// <summary>Cambió el idioma en los ajustes: cada vista vuelve a escribir lo que muestra.</summary>
+        void OnLanguageChanged()
+        {
+            hud.Relocalize();
+            closingMenu.Relocalize();
+            if (dialogue != null) dialogue.Relocalize(dialogue.ShowingStory ? Texts.Story : Texts.GrandmaIntro);
+            if (popup.IsOpen && shownNews != null)
+                popup.SetTexts(Texts.NewsTitle(shownNews, Sim.Config, Sim.Day), Texts.NewsBody(shownNews, Sim.Config));
+            if (settings != null) settings.Relocalize();
         }
 
         /// <summary>Un dibujo por página de la historia: el primer pan, nada, la abuela y el panadero.</summary>

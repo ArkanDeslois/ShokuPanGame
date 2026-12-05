@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GameData
   m_EditorClassIdentifier: ShokuPan.Game::ShokuPan.Game.GameDataAsset
   config:
-    dataVersion: 3
+    dataVersion: 4
     rules:
       prepSeconds: 30
       openSeconds: 120
@@ -70,42 +70,52 @@ MonoBehaviour:
     ingredients:
     - id: masa
       name: Masa (ingredientes)
+      nameEn: Dough (ingredients)
       cost: 2
       colorHex: '#EAD7B0'
     - id: huevo
       name: Huevo
+      nameEn: Egg
       cost: 2
       colorHex: '#FFD95A'
     - id: canela
       name: Canela y crema
+      nameEn: Cinnamon and cream
       cost: 1
       colorHex: '#B5652A'
     - id: anko
       name: Anko (frijol dulce)
+      nameEn: Anko (sweet beans)
       cost: 1
       colorHex: '#7A3B46'
     - id: mozzarella
       name: Mozzarella
+      nameEn: Mozzarella
       cost: 2
       colorHex: '#FFF1C9'
     - id: matcha
       name: Matcha
+      nameEn: Matcha
       cost: 1
       colorHex: '#8DB255'
     - id: chorizo
       name: Chorizo
+      nameEn: Chorizo
       cost: 2
       colorHex: '#C8443A'
     - id: chuleta
       name: Chuleta
+      nameEn: Pork cutlet
       cost: 2
       colorHex: '#D9A066'
     - id: chorizo_tableno
       name: "Chorizo table\xF1o"
+      nameEn: "Chorizo table\xF1o"
       cost: 6
       colorHex: '#8E2B1F'
     - id: crema_fruta
       name: Crema y fruta
+      nameEn: Cream and fruit
       cost: 2
       colorHex: '#FF8FA3'
     families:
@@ -129,7 +139,9 @@ MonoBehaviour:
     recipes:
     - id: shokupan
       name: Shokupan
+      nameEn: Shokupan
       origin: "Men\xFA ShokuPan ($0.90)"
+      originEn: ShokuPan menu ($0.90)
       unlockDay: 1
       price: 1
       family: panes
@@ -140,10 +152,13 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#E9A54A'
       howTo: Solo lleva masa. Se moldea en la mesa de Panes.
+      howToEn: Just dough. Shaped at the Breads table.
       enabled: 1
     - id: tamago
       name: Tamago sando
+      nameEn: Tamago sando
       origin: Tradicional
+      originEn: Traditional
       unlockDay: 3
       price: 4
       family: sandos
@@ -154,10 +169,13 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#FFD447'
       howTo: Se moldea en la mesa de Sandos y gasta huevo.
+      howToEn: Shaped at the Sandos table. Uses egg.
       enabled: 1
     - id: canela
       name: Shokupan Canela
+      nameEn: Cinnamon Shokupan
       origin: "Men\xFA ShokuPan ($2.50)"
+      originEn: ShokuPan menu ($2.50)
       unlockDay: 5
       price: 3
       family: rellenos
@@ -168,10 +186,13 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#B5652A'
       howTo: Se moldea en la mesa de Rellenos y gasta canela y crema.
+      howToEn: Shaped at the Fillings table. Uses cinnamon and cream.
       enabled: 1
     - id: anko
       name: Shokupan de anko
+      nameEn: Anko Shokupan
       origin: Tradicional
+      originEn: Traditional
       unlockDay: 7
       price: 3
       family: rellenos
@@ -182,10 +203,14 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#7A3B46'
       howTo: "Mesa de Rellenos: gasta anko. Esa mesa hace la receta que m\xE1s falta."
+      howToEn: 'Fillings table: uses anko. That table makes whichever recipe is needed
+        most.'
       enabled: 1
     - id: queso
       name: Shokupan Queso
+      nameEn: Cheese Shokupan
       origin: "Men\xFA ShokuPan ($1.75)"
+      originEn: ShokuPan menu ($1.75)
       unlockDay: 9
       price: 2
       family: rellenos
@@ -196,10 +221,13 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#F2C94C'
       howTo: 'Mesa de Rellenos: gasta mozzarella.'
+      howToEn: 'Fillings table: uses mozzarella.'
       enabled: 1
     - id: matcha
       name: Shokupan matcha
+      nameEn: Matcha Shokupan
       origin: Tradicional
+      originEn: Traditional
       unlockDay: 11
       price: 2
       family: panes
@@ -211,10 +239,14 @@ MonoBehaviour:
       colorHex: '#8DB255'
       howTo: 'Se amasa en el puesto de matcha, junto a la mesa de amasado: gasta
         masa y matcha. Esa masa verde solo sirve para este pan, en la mesa de Panes.'
+      howToEn: 'Kneaded at the matcha station, next to the kneading table: uses dough
+        and matcha. That green dough is only for this bread, at the Breads table.'
       enabled: 1
     - id: shoripan
       name: "Shorip\xE1n"
+      nameEn: "Shorip\xE1n"
       origin: "Men\xFA ShokuPan ($2.25)"
+      originEn: ShokuPan menu ($2.25)
       unlockDay: 13
       price: 3
       family: plancha
@@ -226,10 +258,14 @@ MonoBehaviour:
       colorHex: '#C8443A'
       howTo: "Llega la plancha: cocina el chorizo (5 s), ll\xE9valo a la mesa de
         la Plancha y luego trae la masa. Va sin chimichurri."
+      howToEn: 'The griddle is here: cook the chorizo (5 s), take it to the Griddle
+        table, then bring the dough. No chimichurri.'
       enabled: 1
     - id: katsu
       name: Katsu sando
+      nameEn: Katsu sando
       origin: Tradicional
+      originEn: Traditional
       unlockDay: 15
       price: 5
       family: plancha
@@ -241,10 +277,14 @@ MonoBehaviour:
       colorHex: '#B8742E'
       howTo: La chuleta se cocina en la plancha y se deja en la mesa de la Plancha
         antes de traer la masa.
+      howToEn: Cook the pork cutlet on the griddle and leave it at the Griddle table
+        before bringing the dough.
       enabled: 1
     - id: tableno
       name: "Shorip\xE1n Table\xF1o"
+      nameEn: "Shorip\xE1n Table\xF1o"
       origin: "Men\xFA ShokuPan ($3.75)"
+      originEn: ShokuPan menu ($3.75)
       unlockDay: 17
       price: 4
       family: plancha
@@ -255,10 +295,13 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#7D1F1A'
       howTo: "Como el Shorip\xE1n, con chorizo table\xF1o cocinado en la plancha."
+      howToEn: "Like the Shorip\xE1n, with chorizo table\xF1o cooked on the griddle."
       enabled: 1
     - id: fruit
       name: Fruit sando
+      nameEn: Fruit sando
       origin: Tradicional
+      originEn: Traditional
       unlockDay: 19
       price: 5
       family: sandos
@@ -269,10 +312,13 @@ MonoBehaviour:
       remainderRecipeId: 
       colorHex: '#FF8FA3'
       howTo: 'Mesa de Sandos: gasta crema y fruta.'
+      howToEn: 'Sandos table: uses cream and fruit.'
       enabled: 1
     - id: familiar
       name: Shokupan familiar de 450 g
+      nameEn: 450 g family Shokupan
       origin: "Men\xFA ShokuPan ($4.50)"
+      originEn: ShokuPan menu ($4.50)
       unlockDay: 21
       price: 5
       family: panes
@@ -284,6 +330,8 @@ MonoBehaviour:
       colorHex: '#D9963F'
       howTo: 'Usa 4 porciones de masa en un molde: cada masa da 1 familiar y 2 Shokupan.
         Se moldea en la mesa de Panes.'
+      howToEn: 'Uses 4 portions of dough in one pan: each dough makes 1 family loaf
+        and 2 Shokupan. Shaped at the Breads table.'
       enabled: 1
     stations:
     - type: 0
@@ -339,8 +387,10 @@ MonoBehaviour:
     upgrades:
     - id: segunda_bandeja
       name: Segunda bandeja
+      nameEn: Second tray
       cost: 5
       description: Dos tandas antes de tener que fregar
+      descriptionEn: Two batches before you have to wash
       effect: 0
       value: 1
       requires: 
@@ -348,8 +398,10 @@ MonoBehaviour:
       enabled: 1
     - id: vitrina_grande
       name: Vitrina grande
+      nameEn: Big display case
       cost: 10
       description: Guarda 18 panes listos en vez de 12
+      descriptionEn: Holds 18 breads instead of 12
       effect: 1
       value: 18
       requires: 
@@ -357,8 +409,10 @@ MonoBehaviour:
       enabled: 1
     - id: amasadora
       name: Amasadora
+      nameEn: Dough mixer
       cost: 10
       description: El amasado pasa a ser pasivo
+      descriptionEn: Kneading happens on its own
       effect: 2
       value: 1
       requires: 
@@ -366,8 +420,10 @@ MonoBehaviour:
       enabled: 1
     - id: tercera_bandeja
       name: Tercera bandeja
+      nameEn: Third tray
       cost: 15
       description: Tres tandas antes de tener que fregar
+      descriptionEn: Three batches before you have to wash
       effect: 0
       value: 1
       requires: segunda_bandeja
@@ -375,8 +431,10 @@ MonoBehaviour:
       enabled: 1
     - id: fermentadora_doble
       name: Fermentadora doble
+      nameEn: Double proofer
       cost: 15
       description: Dos masas fermentando a la vez
+      descriptionEn: Two doughs rising at once
       effect: 3
       value: 1
       requires: 
@@ -384,8 +442,10 @@ MonoBehaviour:
       enabled: 1
     - id: segundo_horno
       name: Segundo horno
+      nameEn: Second oven
       cost: 20
       description: Dos bandejas horneando a la vez
+      descriptionEn: Two trays baking at once
       effect: 4
       value: 1
       requires: 
@@ -393,8 +453,10 @@ MonoBehaviour:
       enabled: 1
     - id: plancha_doble
       name: Plancha doble
+      nameEn: Double griddle
       cost: 20
       description: Dos rellenos en la plancha a la vez
+      descriptionEn: Two fillings on the griddle at once
       effect: 5
       value: 1
       requires: 
@@ -402,8 +464,10 @@ MonoBehaviour:
       enabled: 1
     - id: robot_lavaplatos
       name: Robot lavaplatos
+      nameEn: Dishwasher robot
       cost: 25
       description: Friega las bandejas solo
+      descriptionEn: Washes the trays by itself
       effect: 6
       value: 1
       requires: 
@@ -411,8 +475,10 @@ MonoBehaviour:
       enabled: 1
     - id: banca_espera
       name: Banca de espera
+      nameEn: Waiting bench
       cost: 30
       description: "Todos los clientes esperan 10 s m\xE1s"
+      descriptionEn: Every customer waits 10 s longer
       effect: 7
       value: 10
       requires: 
@@ -421,29 +487,37 @@ MonoBehaviour:
     skills:
     - id: pies_ligeros
       name: Pies ligeros
+      nameEn: Light feet
       starCost: 3
       description: "Caminas 15 % m\xE1s r\xE1pido"
+      descriptionEn: You walk 15% faster
       effect: 0
       value: 15
       enabled: 1
     - id: buen_ojo
       name: Buen ojo
+      nameEn: Sharp eye
       starCost: 3
       description: "La ventana verde dura 5 s m\xE1s"
+      descriptionEn: The green window lasts 5 s longer
       effect: 1
       value: 5
       enabled: 1
     - id: manos_grandes
       name: Manos grandes
+      nameEn: Big hands
       starCost: 5
       description: Cargas dos cosas a la vez
+      descriptionEn: Carry two things at once
       effect: 2
       value: 2
       enabled: 0
     - id: sonrisa
       name: Sonrisa
+      nameEn: Smile
       starCost: 5
       description: Las propinas valen 2 monedas
+      descriptionEn: Tips are worth 2 coins
       effect: 3
       value: 2
       enabled: 1
@@ -454,123 +528,144 @@ MonoBehaviour:
       normalPatience: 60
       note: "Shokupan; la panader\xEDa ya es tuya (el tutorial va antes, con la abuela)"
       popup: 
+      popupEn: 
     - day: 2
       customers: 8
       maxOrderSize: 1
       normalPatience: 60
       note: Primera mejora disponible
       popup: 
+      popupEn: 
     - day: 3
       customers: 9
       maxOrderSize: 1
       normalPatience: 60
       note: Tamago sando
       popup: 
+      popupEn: 
     - day: 4
       customers: 10
       maxOrderSize: 1
       normalPatience: 60
       note: Cliente VIP
       popup: 
+      popupEn: 
     - day: 5
       customers: 10
       maxOrderSize: 2
       normalPatience: 60
       note: Shokupan Canela
       popup: "Desde hoy un cliente puede pedir hasta 2 art\xEDculos."
+      popupEn: From today on, a customer can order up to 2 items.
     - day: 6
       customers: 11
       maxOrderSize: 2
       normalPatience: 45
       note: Paciencia normal baja a 45 s
       popup: Los clientes normales ahora esperan 45 s.
+      popupEn: Regular customers now wait 45 s.
     - day: 7
       customers: 12
       maxOrderSize: 2
       normalPatience: 45
       note: Shokupan de anko
       popup: 
+      popupEn: 
     - day: 8
       customers: 12
       maxOrderSize: 2
       normalPatience: 45
       note: "Sin novedad, d\xEDa para consolidar"
       popup: 
+      popupEn: 
     - day: 9
       customers: 13
       maxOrderSize: 2
       normalPatience: 45
       note: Shokupan Queso
       popup: 
+      popupEn: 
     - day: 10
       customers: 14
       maxOrderSize: 3
       normalPatience: 45
       note: Pedidos de 3
       popup: "Desde hoy un cliente puede pedir hasta 3 art\xEDculos."
+      popupEn: From today on, a customer can order up to 3 items.
     - day: 11
       customers: 13
       maxOrderSize: 3
       normalPatience: 45
       note: Shokupan matcha y puesto de matcha
       popup: 
+      popupEn: 
     - day: 12
       customers: 14
       maxOrderSize: 3
       normalPatience: 45
       note: Sin novedad
       popup: 
+      popupEn: 
     - day: 13
       customers: 12
       maxOrderSize: 3
       normalPatience: 45
       note: "Plancha y Shorip\xE1n"
       popup: 
+      popupEn: 
     - day: 14
       customers: 14
       maxOrderSize: 3
       normalPatience: 45
       note: Sin novedad
       popup: 
+      popupEn: 
     - day: 15
       customers: 13
       maxOrderSize: 3
       normalPatience: 45
       note: Katsu sando
       popup: 
+      popupEn: 
     - day: 16
       customers: 14
       maxOrderSize: 3
       normalPatience: 45
       note: Sin novedad
       popup: 
+      popupEn: 
     - day: 17
       customers: 13
       maxOrderSize: 3
       normalPatience: 45
       note: "Shorip\xE1n Table\xF1o"
       popup: 
+      popupEn: 
     - day: 18
       customers: 15
       maxOrderSize: 3
       normalPatience: 45
       note: Sin novedad
       popup: 
+      popupEn: 
     - day: 19
       customers: 14
       maxOrderSize: 3
       normalPatience: 45
       note: Fruit sando
       popup: 
+      popupEn: 
     - day: 20
       customers: 15
       maxOrderSize: 3
       normalPatience: 45
       note: Sin novedad
       popup: 
+      popupEn: 
     - day: 21
       customers: 14
       maxOrderSize: 3
       normalPatience: 45
       note: Shokupan familiar
       popup: 
+      popupEn: 

@@ -150,6 +150,8 @@ namespace ShokuPan.Core
     {
         public string id;
         public string name;
+        /// <summary>Nombre en inglés (vacío = se usa el de arriba).</summary>
+        public string nameEn;
         /// <summary>Costo en el cierre por unidad (una unidad rinde una bandeja).</summary>
         public int cost;
         public string colorHex;
@@ -180,7 +182,9 @@ namespace ShokuPan.Core
     {
         public string id;
         public string name;
+        public string nameEn;
         public string origin;
+        public string originEn;
         public int unlockDay;
         public int price;
         /// <summary>Familia: decide en qué puesto de la mesa de moldeado se hace.</summary>
@@ -198,6 +202,7 @@ namespace ShokuPan.Core
         public string colorHex;
         /// <summary>Cómo se hace, para la ventana de receta nueva.</summary>
         public string howTo;
+        public string howToEn;
         /// <summary>Las recetas apagadas no se desbloquean ni se piden.</summary>
         public bool enabled = true;
     }
@@ -218,8 +223,10 @@ namespace ShokuPan.Core
     {
         public string id;
         public string name;
+        public string nameEn;
         public int cost;
         public string description;
+        public string descriptionEn;
         public UpgradeEffect effect;
         public int value;
         /// <summary>Mejora que hay que tener antes; vacío si no pide ninguna.</summary>
@@ -234,8 +241,10 @@ namespace ShokuPan.Core
     {
         public string id;
         public string name;
+        public string nameEn;
         public int starCost;
         public string description;
+        public string descriptionEn;
         public SkillEffect effect;
         public int value;
         public bool enabled = true;
@@ -252,6 +261,7 @@ namespace ShokuPan.Core
         public string note;
         /// <summary>Texto de la ventana de novedad al empezar el día; vacío si no hay.</summary>
         public string popup;
+        public string popupEn;
     }
 
     /// <summary>Todos los datos de balance del juego. Se edita desde el asset GameData, no en código.</summary>
@@ -259,7 +269,7 @@ namespace ShokuPan.Core
     public class GameConfig
     {
         /// <summary>Sube cuando cambia la forma de los datos; el editor avisa si el asset es más viejo.</summary>
-        public const int CurrentDataVersion = 3;
+        public const int CurrentDataVersion = 4;   // 4: textos en inglés
 
         /// <summary>
         /// Versión de estos datos. Empieza en 0 a propósito: Unity deja el valor inicial en los campos
@@ -395,16 +405,17 @@ namespace ShokuPan.Core
             c.rules = new Rules();
 
             // Costos del cierre. Los marcados (propuesta) no están en la tabla de economía del GDD.
-            c.ingredients.Add(Ing("masa", "Masa (ingredientes)", 2, "#EAD7B0"));
-            c.ingredients.Add(Ing("huevo", "Huevo", 2, "#FFD95A"));                  // propuesta
-            c.ingredients.Add(Ing("canela", "Canela y crema", 1, "#B5652A"));
-            c.ingredients.Add(Ing("anko", "Anko (frijol dulce)", 1, "#7A3B46"));     // propuesta
-            c.ingredients.Add(Ing("mozzarella", "Mozzarella", 2, "#FFF1C9"));
-            c.ingredients.Add(Ing("matcha", "Matcha", 1, "#8DB255"));                // propuesta
-            c.ingredients.Add(Ing("chorizo", "Chorizo", 2, "#C8443A"));
-            c.ingredients.Add(Ing("chuleta", "Chuleta", 2, "#D9A066"));              // propuesta
-            c.ingredients.Add(Ing("chorizo_tableno", "Chorizo tableño", 6, "#8E2B1F"));
-            c.ingredients.Add(Ing("crema_fruta", "Crema y fruta", 2, "#FF8FA3"));    // propuesta
+            // Cada texto que ve el jugador va en español y en inglés.
+            c.ingredients.Add(Ing("masa", "Masa (ingredientes)", "Dough (ingredients)", 2, "#EAD7B0"));
+            c.ingredients.Add(Ing("huevo", "Huevo", "Egg", 2, "#FFD95A"));                         // propuesta
+            c.ingredients.Add(Ing("canela", "Canela y crema", "Cinnamon and cream", 1, "#B5652A"));
+            c.ingredients.Add(Ing("anko", "Anko (frijol dulce)", "Anko (sweet beans)", 1, "#7A3B46")); // propuesta
+            c.ingredients.Add(Ing("mozzarella", "Mozzarella", "Mozzarella", 2, "#FFF1C9"));
+            c.ingredients.Add(Ing("matcha", "Matcha", "Matcha", 1, "#8DB255"));                    // propuesta
+            c.ingredients.Add(Ing("chorizo", "Chorizo", "Chorizo", 2, "#C8443A"));
+            c.ingredients.Add(Ing("chuleta", "Chuleta", "Pork cutlet", 2, "#D9A066"));             // propuesta
+            c.ingredients.Add(Ing("chorizo_tableno", "Chorizo tableño", "Chorizo tableño", 6, "#8E2B1F"));
+            c.ingredients.Add(Ing("crema_fruta", "Crema y fruta", "Cream and fruit", 2, "#FF8FA3")); // propuesta
 
             // Puestos de la mesa de moldeado, de izquierda a derecha.
             c.families.Add(Fam("panes", "Panes", "#E9A54A"));
@@ -414,33 +425,55 @@ namespace ShokuPan.Core
 
             c.doughs.Add(new DoughDef { id = "matcha", name = "Masa de matcha", ingredientId = "matcha", colorHex = "#8DB255" });
 
-            c.recipes.Add(Rec("shokupan", "Shokupan", "Menú ShokuPan ($0.90)", 1, 1, "panes", "", "#E9A54A",
-                "Solo lleva masa. Se moldea en la mesa de Panes."));
-            c.recipes.Add(Rec("tamago", "Tamago sando", "Tradicional", 3, 4, "sandos", "huevo", "#FFD447",
-                "Se moldea en la mesa de Sandos y gasta huevo."));
-            c.recipes.Add(Rec("canela", "Shokupan Canela", "Menú ShokuPan ($2.50)", 5, 3, "rellenos", "canela", "#B5652A",
-                "Se moldea en la mesa de Rellenos y gasta canela y crema."));
-            c.recipes.Add(Rec("anko", "Shokupan de anko", "Tradicional", 7, 3, "rellenos", "anko", "#7A3B46",
-                "Mesa de Rellenos: gasta anko. Esa mesa hace la receta que más falta."));
-            c.recipes.Add(Rec("queso", "Shokupan Queso", "Menú ShokuPan ($1.75)", 9, 2, "rellenos", "mozzarella", "#F2C94C",
-                "Mesa de Rellenos: gasta mozzarella."));
+            c.recipes.Add(En(Rec("shokupan", "Shokupan", "Menú ShokuPan ($0.90)", 1, 1, "panes", "", "#E9A54A",
+                "Solo lleva masa. Se moldea en la mesa de Panes."),
+                "Shokupan", "ShokuPan menu ($0.90)",
+                "Just dough. Shaped at the Breads table."));
+            c.recipes.Add(En(Rec("tamago", "Tamago sando", "Tradicional", 3, 4, "sandos", "huevo", "#FFD447",
+                "Se moldea en la mesa de Sandos y gasta huevo."),
+                "Tamago sando", "Traditional",
+                "Shaped at the Sandos table. Uses egg."));
+            c.recipes.Add(En(Rec("canela", "Shokupan Canela", "Menú ShokuPan ($2.50)", 5, 3, "rellenos", "canela", "#B5652A",
+                "Se moldea en la mesa de Rellenos y gasta canela y crema."),
+                "Cinnamon Shokupan", "ShokuPan menu ($2.50)",
+                "Shaped at the Fillings table. Uses cinnamon and cream."));
+            c.recipes.Add(En(Rec("anko", "Shokupan de anko", "Tradicional", 7, 3, "rellenos", "anko", "#7A3B46",
+                "Mesa de Rellenos: gasta anko. Esa mesa hace la receta que más falta."),
+                "Anko Shokupan", "Traditional",
+                "Fillings table: uses anko. That table makes whichever recipe is needed most."));
+            c.recipes.Add(En(Rec("queso", "Shokupan Queso", "Menú ShokuPan ($1.75)", 9, 2, "rellenos", "mozzarella", "#F2C94C",
+                "Mesa de Rellenos: gasta mozzarella."),
+                "Cheese Shokupan", "ShokuPan menu ($1.75)",
+                "Fillings table: uses mozzarella."));
 
-            RecipeDef matcha = Rec("matcha", "Shokupan matcha", "Tradicional", 11, 2, "panes", "", "#8DB255",
-                "Se amasa en el puesto de matcha, junto a la mesa de amasado: gasta masa y matcha. Esa masa verde solo sirve para este pan, en la mesa de Panes.");
+            RecipeDef matcha = En(Rec("matcha", "Shokupan matcha", "Tradicional", 11, 2, "panes", "", "#8DB255",
+                "Se amasa en el puesto de matcha, junto a la mesa de amasado: gasta masa y matcha. Esa masa verde solo sirve para este pan, en la mesa de Panes."),
+                "Matcha Shokupan", "Traditional",
+                "Kneaded at the matcha station, next to the kneading table: uses dough and matcha. That green dough is only for this bread, at the Breads table.");
             matcha.doughId = "matcha";
             c.recipes.Add(matcha);
 
-            c.recipes.Add(Griddle(Rec("shoripan", "Shoripán", "Menú ShokuPan ($2.25)", 13, 3, "plancha", "chorizo", "#C8443A",
-                "Llega la plancha: cocina el chorizo (5 s), llévalo a la mesa de la Plancha y luego trae la masa. Va sin chimichurri.")));
-            c.recipes.Add(Griddle(Rec("katsu", "Katsu sando", "Tradicional", 15, 5, "plancha", "chuleta", "#B8742E",
-                "La chuleta se cocina en la plancha y se deja en la mesa de la Plancha antes de traer la masa.")));
-            c.recipes.Add(Griddle(Rec("tableno", "Shoripán Tableño", "Menú ShokuPan ($3.75)", 17, 4, "plancha", "chorizo_tableno", "#7D1F1A",
-                "Como el Shoripán, con chorizo tableño cocinado en la plancha.")));
-            c.recipes.Add(Rec("fruit", "Fruit sando", "Tradicional", 19, 5, "sandos", "crema_fruta", "#FF8FA3",
-                "Mesa de Sandos: gasta crema y fruta."));
+            c.recipes.Add(Griddle(En(Rec("shoripan", "Shoripán", "Menú ShokuPan ($2.25)", 13, 3, "plancha", "chorizo", "#C8443A",
+                "Llega la plancha: cocina el chorizo (5 s), llévalo a la mesa de la Plancha y luego trae la masa. Va sin chimichurri."),
+                "Shoripán", "ShokuPan menu ($2.25)",
+                "The griddle is here: cook the chorizo (5 s), take it to the Griddle table, then bring the dough. No chimichurri.")));
+            c.recipes.Add(Griddle(En(Rec("katsu", "Katsu sando", "Tradicional", 15, 5, "plancha", "chuleta", "#B8742E",
+                "La chuleta se cocina en la plancha y se deja en la mesa de la Plancha antes de traer la masa."),
+                "Katsu sando", "Traditional",
+                "Cook the pork cutlet on the griddle and leave it at the Griddle table before bringing the dough.")));
+            c.recipes.Add(Griddle(En(Rec("tableno", "Shoripán Tableño", "Menú ShokuPan ($3.75)", 17, 4, "plancha", "chorizo_tableno", "#7D1F1A",
+                "Como el Shoripán, con chorizo tableño cocinado en la plancha."),
+                "Shoripán Tableño", "ShokuPan menu ($3.75)",
+                "Like the Shoripán, with chorizo tableño cooked on the griddle.")));
+            c.recipes.Add(En(Rec("fruit", "Fruit sando", "Tradicional", 19, 5, "sandos", "crema_fruta", "#FF8FA3",
+                "Mesa de Sandos: gasta crema y fruta."),
+                "Fruit sando", "Traditional",
+                "Sandos table: uses cream and fruit."));
 
-            RecipeDef familiar = Rec("familiar", "Shokupan familiar de 450 g", "Menú ShokuPan ($4.50)", 21, 5, "panes", "", "#D9963F",
-                "Usa 4 porciones de masa en un molde: cada masa da 1 familiar y 2 Shokupan. Se moldea en la mesa de Panes.");
+            RecipeDef familiar = En(Rec("familiar", "Shokupan familiar de 450 g", "Menú ShokuPan ($4.50)", 21, 5, "panes", "", "#D9963F",
+                "Usa 4 porciones de masa en un molde: cada masa da 1 familiar y 2 Shokupan. Se moldea en la mesa de Panes."),
+                "450 g family Shokupan", "ShokuPan menu ($4.50)",
+                "Uses 4 portions of dough in one pan: each dough makes 1 family loaf and 2 Shokupan. Shaped at the Breads table.");
             familiar.portions = 4;
             familiar.remainderRecipeId = "shokupan";
             c.recipes.Add(familiar);
@@ -456,52 +489,69 @@ namespace ShokuPan.Core
             c.stations.Add(Sta(StationType.Phone, "Teléfono del proveedor", StationKind.Active, 3f, false));
             c.stations.Add(Sta(StationType.Trash, "Basura", StationKind.Instant, 0f, false));
 
-            c.upgrades.Add(Upg("segunda_bandeja", "Segunda bandeja", 5, "Dos tandas antes de tener que fregar", UpgradeEffect.AddTray, 1, "", 0));
-            c.upgrades.Add(Upg("vitrina_grande", "Vitrina grande", 10, "Guarda 18 panes listos en vez de 12", UpgradeEffect.VitrinaCapacity, 18, "", 0));
-            c.upgrades.Add(Upg("amasadora", "Amasadora", 10, "El amasado pasa a ser pasivo", UpgradeEffect.PassiveKneading, 1, "", 0));
-            c.upgrades.Add(Upg("tercera_bandeja", "Tercera bandeja", 15, "Tres tandas antes de tener que fregar", UpgradeEffect.AddTray, 1, "segunda_bandeja", 0));
-            c.upgrades.Add(Upg("fermentadora_doble", "Fermentadora doble", 15, "Dos masas fermentando a la vez", UpgradeEffect.AddFermenterSlot, 1, "", 0));
-            c.upgrades.Add(Upg("segundo_horno", "Segundo horno", 20, "Dos bandejas horneando a la vez", UpgradeEffect.AddOvenSlot, 1, "", 0));
-            c.upgrades.Add(Upg("plancha_doble", "Plancha doble", 20, "Dos rellenos en la plancha a la vez", UpgradeEffect.AddGriddleSlot, 1, "", 13));
-            c.upgrades.Add(Upg("robot_lavaplatos", "Robot lavaplatos", 25, "Friega las bandejas solo", UpgradeEffect.AutoWash, 1, "", 0));
-            c.upgrades.Add(Upg("banca_espera", "Banca de espera", 30, "Todos los clientes esperan 10 s más", UpgradeEffect.PatienceBonus, 10, "", 0));
+            c.upgrades.Add(Upg("segunda_bandeja", "Segunda bandeja", "Second tray", 5,
+                "Dos tandas antes de tener que fregar", "Two batches before you have to wash", UpgradeEffect.AddTray, 1, "", 0));
+            c.upgrades.Add(Upg("vitrina_grande", "Vitrina grande", "Big display case", 10,
+                "Guarda 18 panes listos en vez de 12", "Holds 18 breads instead of 12", UpgradeEffect.VitrinaCapacity, 18, "", 0));
+            c.upgrades.Add(Upg("amasadora", "Amasadora", "Dough mixer", 10,
+                "El amasado pasa a ser pasivo", "Kneading happens on its own", UpgradeEffect.PassiveKneading, 1, "", 0));
+            c.upgrades.Add(Upg("tercera_bandeja", "Tercera bandeja", "Third tray", 15,
+                "Tres tandas antes de tener que fregar", "Three batches before you have to wash", UpgradeEffect.AddTray, 1, "segunda_bandeja", 0));
+            c.upgrades.Add(Upg("fermentadora_doble", "Fermentadora doble", "Double proofer", 15,
+                "Dos masas fermentando a la vez", "Two doughs rising at once", UpgradeEffect.AddFermenterSlot, 1, "", 0));
+            c.upgrades.Add(Upg("segundo_horno", "Segundo horno", "Second oven", 20,
+                "Dos bandejas horneando a la vez", "Two trays baking at once", UpgradeEffect.AddOvenSlot, 1, "", 0));
+            c.upgrades.Add(Upg("plancha_doble", "Plancha doble", "Double griddle", 20,
+                "Dos rellenos en la plancha a la vez", "Two fillings on the griddle at once", UpgradeEffect.AddGriddleSlot, 1, "", 13));
+            c.upgrades.Add(Upg("robot_lavaplatos", "Robot lavaplatos", "Dishwasher robot", 25,
+                "Friega las bandejas solo", "Washes the trays by itself", UpgradeEffect.AutoWash, 1, "", 0));
+            c.upgrades.Add(Upg("banca_espera", "Banca de espera", "Waiting bench", 30,
+                "Todos los clientes esperan 10 s más", "Every customer waits 10 s longer", UpgradeEffect.PatienceBonus, 10, "", 0));
 
-            c.skills.Add(Ski("pies_ligeros", "Pies ligeros", 3, "Caminas 15 % más rápido", SkillEffect.WalkSpeedPercent, 15, true));
-            c.skills.Add(Ski("buen_ojo", "Buen ojo", 3, "La ventana verde dura 5 s más", SkillEffect.ReadyWindowBonus, 5, true));
-            c.skills.Add(Ski("manos_grandes", "Manos grandes", 5, "Cargas dos cosas a la vez", SkillEffect.CarryCapacity, 2, false));
-            c.skills.Add(Ski("sonrisa", "Sonrisa", 5, "Las propinas valen 2 monedas", SkillEffect.TipCoins, 2, true));
+            c.skills.Add(Ski("pies_ligeros", "Pies ligeros", "Light feet", 3,
+                "Caminas 15 % más rápido", "You walk 15% faster", SkillEffect.WalkSpeedPercent, 15, true));
+            c.skills.Add(Ski("buen_ojo", "Buen ojo", "Sharp eye", 3,
+                "La ventana verde dura 5 s más", "The green window lasts 5 s longer", SkillEffect.ReadyWindowBonus, 5, true));
+            c.skills.Add(Ski("manos_grandes", "Manos grandes", "Big hands", 5,
+                "Cargas dos cosas a la vez", "Carry two things at once", SkillEffect.CarryCapacity, 2, false));
+            c.skills.Add(Ski("sonrisa", "Sonrisa", "Smile", 5,
+                "Las propinas valen 2 monedas", "Tips are worth 2 coins", SkillEffect.TipCoins, 2, true));
 
-            c.days.Add(Day(1, 5, 1, 60f, "Shokupan; la panadería ya es tuya (el tutorial va antes, con la abuela)", ""));
-            c.days.Add(Day(2, 8, 1, 60f, "Primera mejora disponible", ""));
-            c.days.Add(Day(3, 9, 1, 60f, "Tamago sando", ""));
-            c.days.Add(Day(4, 10, 1, 60f, "Cliente VIP", ""));
-            c.days.Add(Day(5, 10, 2, 60f, "Shokupan Canela", "Desde hoy un cliente puede pedir hasta 2 artículos."));
-            c.days.Add(Day(6, 11, 2, 45f, "Paciencia normal baja a 45 s", "Los clientes normales ahora esperan 45 s."));
-            c.days.Add(Day(7, 12, 2, 45f, "Shokupan de anko", ""));
-            c.days.Add(Day(8, 12, 2, 45f, "Sin novedad, día para consolidar", ""));
-            c.days.Add(Day(9, 13, 2, 45f, "Shokupan Queso", ""));
-            c.days.Add(Day(10, 14, 3, 45f, "Pedidos de 3", "Desde hoy un cliente puede pedir hasta 3 artículos."));
+            // La nota es de diseño (no la ve el jugador); la ventana de novedad sí, en los dos idiomas.
+            c.days.Add(Day(1, 5, 1, 60f, "Shokupan; la panadería ya es tuya (el tutorial va antes, con la abuela)", "", ""));
+            c.days.Add(Day(2, 8, 1, 60f, "Primera mejora disponible", "", ""));
+            c.days.Add(Day(3, 9, 1, 60f, "Tamago sando", "", ""));
+            c.days.Add(Day(4, 10, 1, 60f, "Cliente VIP", "", ""));
+            c.days.Add(Day(5, 10, 2, 60f, "Shokupan Canela",
+                "Desde hoy un cliente puede pedir hasta 2 artículos.", "From today on, a customer can order up to 2 items."));
+            c.days.Add(Day(6, 11, 2, 45f, "Paciencia normal baja a 45 s",
+                "Los clientes normales ahora esperan 45 s.", "Regular customers now wait 45 s."));
+            c.days.Add(Day(7, 12, 2, 45f, "Shokupan de anko", "", ""));
+            c.days.Add(Day(8, 12, 2, 45f, "Sin novedad, día para consolidar", "", ""));
+            c.days.Add(Day(9, 13, 2, 45f, "Shokupan Queso", "", ""));
+            c.days.Add(Day(10, 14, 3, 45f, "Pedidos de 3",
+                "Desde hoy un cliente puede pedir hasta 3 artículos.", "From today on, a customer can order up to 3 items."));
             // Días 11 a 21: propuesta (el GDD solo define clientes hasta el día 10). Con tantas recetas
             // la dificultad ya sube por la variedad, así que los clientes crecen despacio; el día de
             // cada receta nueva trae uno menos y el de la plancha, dos menos.
-            c.days.Add(Day(11, 13, 3, 45f, "Shokupan matcha y puesto de matcha", ""));
-            c.days.Add(Day(12, 14, 3, 45f, "Sin novedad", ""));
-            c.days.Add(Day(13, 12, 3, 45f, "Plancha y Shoripán", ""));
-            c.days.Add(Day(14, 14, 3, 45f, "Sin novedad", ""));
-            c.days.Add(Day(15, 13, 3, 45f, "Katsu sando", ""));
-            c.days.Add(Day(16, 14, 3, 45f, "Sin novedad", ""));
-            c.days.Add(Day(17, 13, 3, 45f, "Shoripán Tableño", ""));
-            c.days.Add(Day(18, 15, 3, 45f, "Sin novedad", ""));
-            c.days.Add(Day(19, 14, 3, 45f, "Fruit sando", ""));
-            c.days.Add(Day(20, 15, 3, 45f, "Sin novedad", ""));
-            c.days.Add(Day(21, 14, 3, 45f, "Shokupan familiar", ""));
+            c.days.Add(Day(11, 13, 3, 45f, "Shokupan matcha y puesto de matcha", "", ""));
+            c.days.Add(Day(12, 14, 3, 45f, "Sin novedad", "", ""));
+            c.days.Add(Day(13, 12, 3, 45f, "Plancha y Shoripán", "", ""));
+            c.days.Add(Day(14, 14, 3, 45f, "Sin novedad", "", ""));
+            c.days.Add(Day(15, 13, 3, 45f, "Katsu sando", "", ""));
+            c.days.Add(Day(16, 14, 3, 45f, "Sin novedad", "", ""));
+            c.days.Add(Day(17, 13, 3, 45f, "Shoripán Tableño", "", ""));
+            c.days.Add(Day(18, 15, 3, 45f, "Sin novedad", "", ""));
+            c.days.Add(Day(19, 14, 3, 45f, "Fruit sando", "", ""));
+            c.days.Add(Day(20, 15, 3, 45f, "Sin novedad", "", ""));
+            c.days.Add(Day(21, 14, 3, 45f, "Shokupan familiar", "", ""));
 
             return c;
         }
 
-        static IngredientDef Ing(string id, string name, int cost, string colorHex)
+        static IngredientDef Ing(string id, string name, string nameEn, int cost, string colorHex)
         {
-            return new IngredientDef { id = id, name = name, cost = cost, colorHex = colorHex };
+            return new IngredientDef { id = id, name = name, nameEn = nameEn, cost = cost, colorHex = colorHex };
         }
 
         static FamilyDef Fam(string id, string name, string colorHex)
@@ -520,6 +570,15 @@ namespace ShokuPan.Core
             };
         }
 
+        /// <summary>Los textos de la receta en inglés.</summary>
+        static RecipeDef En(RecipeDef recipe, string name, string origin, string howTo)
+        {
+            recipe.nameEn = name;
+            recipe.originEn = origin;
+            recipe.howToEn = howTo;
+            return recipe;
+        }
+
         static RecipeDef Griddle(RecipeDef recipe)
         {
             recipe.griddleFilling = true;
@@ -531,31 +590,33 @@ namespace ShokuPan.Core
             return new StationDef { type = type, name = name, kind = kind, seconds = seconds, spoils = spoils };
         }
 
-        static UpgradeDef Upg(string id, string name, int cost, string description, UpgradeEffect effect, int value,
-                              string requires, int minDay)
+        static UpgradeDef Upg(string id, string name, string nameEn, int cost, string description, string descriptionEn,
+                              UpgradeEffect effect, int value, string requires, int minDay)
         {
             return new UpgradeDef
             {
-                id = id, name = name, cost = cost, description = description, effect = effect,
-                value = value, requires = requires, minDay = minDay, enabled = true
+                id = id, name = name, nameEn = nameEn, cost = cost, description = description, descriptionEn = descriptionEn,
+                effect = effect, value = value, requires = requires, minDay = minDay, enabled = true
             };
         }
 
-        static SkillDef Ski(string id, string name, int starCost, string description, SkillEffect effect, int value, bool enabled)
+        static SkillDef Ski(string id, string name, string nameEn, int starCost, string description, string descriptionEn,
+                            SkillEffect effect, int value, bool enabled)
         {
             return new SkillDef
             {
-                id = id, name = name, starCost = starCost, description = description,
-                effect = effect, value = value, enabled = enabled
+                id = id, name = name, nameEn = nameEn, starCost = starCost, description = description,
+                descriptionEn = descriptionEn, effect = effect, value = value, enabled = enabled
             };
         }
 
-        static DayDef Day(int day, int customers, int maxOrderSize, float normalPatience, string note, string popup)
+        static DayDef Day(int day, int customers, int maxOrderSize, float normalPatience, string note, string popup,
+                          string popupEn)
         {
             return new DayDef
             {
                 day = day, customers = customers, maxOrderSize = maxOrderSize,
-                normalPatience = normalPatience, note = note, popup = popup
+                normalPatience = normalPatience, note = note, popup = popup, popupEn = popupEn
             };
         }
     }

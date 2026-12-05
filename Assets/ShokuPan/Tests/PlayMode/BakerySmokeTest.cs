@@ -245,6 +245,179 @@ namespace ShokuPan.Tests.PlayMode
         }
 
         [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator Settings_SwitchToEnglish_TurnThingsOff_AndTheMusicFollowsTheDay()
+        {
+            GameController.TestOverrides = new GameController.Overrides
+            {
+                botPlays = false,
+                botReactionDelay = 0f,
+                botMenuSeconds = 0.4f,
+                timeScale = 1f,
+                ignoreSave = true,
+                seed = 1234,
+                language = Language.Spanish
+            };
+
+            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Single);
+            yield return null;
+            yield return null;
+            GameController game = GameController.Instance;
+            GameSim sim = game.Sim;
+            SettingsView settings = game.settings;
+            MusicPlayer music = game.music;
+            Assert.IsNotNull(settings, "La escena tiene el menú de ajustes");
+            Assert.IsNotNull(music, "La escena tiene la música");
+            Assert.IsNotNull(music.grandma, "abuela.wav");
+            Assert.IsNotNull(music.kitchen, "cocina.wav");
+            Assert.IsNotNull(music.rush, "lleno.wav");
+            Assert.IsNotNull(music.closing, "cierre.wav");
+            Assert.AreEqual(Language.Spanish, Loc.Current);
+            Assert.IsTrue(game.dialogue.IsBlocking, "La abuela se presenta");
+            Assert.AreEqual(MusicCue.Grandma, music.Cue, "Con la abuela suena su música");
+            Assert.AreSame(music.grandma, music.Playing);
+            Assert.IsTrue(settings.gearButton.gameObject.activeInHierarchy, "El engranaje está a la vista");
+
+            // El engranaje abre los ajustes encima de todo y el día se detiene.
+            settings.gearButton.onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(settings.IsOpen);
+            Assert.IsTrue(sim.UserPaused, "Con los ajustes abiertos, el día se detiene");
+            EventSystem events = EventSystem.current;
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(new PointerEventData(events) { position = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) }, hits);
+            Assert.Greater(hits.Count, 0);
+            Assert.IsNotNull(hits[0].gameObject.GetComponentInParent<SettingsView>(), "Los ajustes tapan el diálogo y el joystick");
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capture(game, "50-ajustes");
+
+            // Inglés: los ajustes, la abuela y su página se traducen al momento.
+            settings.englishButton.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(Language.English, Loc.Current);
+            Assert.AreEqual("Settings", settings.titleText.text);
+            Assert.AreEqual("Grandma", game.dialogue.nameText.text);
+            StringAssert.StartsWith("Good morning", game.dialogue.bodyText.text, "La página que se estaba leyendo pasa al inglés");
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capture(game, "51-ajustes-ingles");
+
+            // Música: la primera barrita sola y otra vez la apaga; el ícono la devuelve.
+            Button[] musicBars = BarButtons(settings.musicBars);
+            musicBars[0].onClick.Invoke();
+            Assert.AreEqual(1, GameSettings.MusicLevel);
+            musicBars[0].onClick.Invoke();
+            Assert.AreEqual(0, GameSettings.MusicLevel, "Tocar la única barrita prendida apaga la música");
+            settings.musicIcon.onClick.Invoke();
+            Assert.AreEqual(1, GameSettings.MusicLevel, "El ícono vuelve a prenderla donde estaba");
+            settings.musicIcon.onClick.Invoke();
+            Assert.AreEqual(0, GameSettings.MusicLevel);
+
+            // Efectos a 3 de 5.
+            BarButtons(settings.soundBars)[2].onClick.Invoke();
+            Assert.AreEqual(3, GameSettings.SfxLevel);
+            Assert.AreEqual(0.6f, GameSettings.SfxVolume, 0.001f);
+
+            // Vibración apagada: nada vibra; al volver a prenderla, vibra una vez para que se sienta.
+            int vibrations = Haptics.Count;
+            settings.vibrationButton.onClick.Invoke();
+            Assert.IsFalse(GameSettings.Haptics);
+            Haptics.Play(HapticKind.Heavy);
+            Assert.AreEqual(vibrations, Haptics.Count, "Sin vibración no vibra");
+            yield return null;
+            yield return Capture(game, "52-ajustes-apagados");
+            settings.vibrationButton.onClick.Invoke();
+            Assert.IsTrue(GameSettings.Haptics);
+            Assert.AreEqual(vibrations + 1, Haptics.Count);
+            musicBars[3].onClick.Invoke();
+            Assert.AreEqual(4, GameSettings.MusicLevel);
+
+            settings.doneButton.onClick.Invoke();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(settings.IsOpen);
+            Assert.IsFalse(sim.UserPaused);
+
+            // El tutorial, en inglés.
+            game.timeScale = 8f;
+            game.botPlays = true;
+            yield return WaitUntil(delegate { return sim.PendingNews.Count == 0 && !game.dialogue.IsBlocking; }, 20f, "pasar la presentación de la abuela");
+            yield return WaitUntil(delegate { return sim.Player.station == sim.FindStation(StationType.Kneading) && game.dialogue.IsOpen; }, 20f, "ir a amasar con la abuela");
+            string said = game.dialogue.bodyText.text;
+            Assert.IsTrue(said == Texts.Grandma(AdviceKind.Knead) || said == Texts.Grandma(AdviceKind.TakeDough), "La abuela explica en inglés: " + said);
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture(game, "53-abuela-ingles");
+
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Closing && sim.LastResult != null && sim.LastResult.tutorial; }, 90f, "terminar el tutorial");
+            game.botPlays = false;
+            yield return null;
+            yield return null;
+            Assert.IsTrue(game.dialogue.ShowingStory);
+            Assert.IsFalse(settings.gearButton.gameObject.activeSelf, "Durante la historia no hay engranaje");
+            Assert.AreEqual(MusicCue.Grandma, music.Cue, "La historia sigue con la música de la abuela");
+            yield return new WaitForSecondsRealtime(2f);
+            StringAssert.Contains("first bread", game.dialogue.storyText.text);
+            yield return Capture(game, "54-historia-ingles");
+
+            // Día 1: cocina al preparar, lleno con la tienda abierta y cierre al cerrar el local.
+            game.botPlays = true;
+            yield return WaitUntil(delegate { return !sim.InTutorial && sim.Phase == Phase.Prep; }, 30f, "terminar la historia");
+            yield return null;
+            Assert.AreEqual(MusicCue.Kitchen, music.Cue);
+            Assert.AreSame(music.kitchen, music.Playing, "En la preparación suena cocina");
+            Assert.AreEqual("Day 1", game.hud.dayText.text);
+            yield return WaitGameSeconds(sim, 14f);
+            yield return Capture(game, "55-dia1-ingles");
+
+            int vibrationsBefore = Haptics.Count;
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Open; }, 30f, "abrir la tienda");
+            yield return null;
+            Assert.AreEqual(MusicCue.Rush, music.Cue);
+            Assert.AreSame(music.rush, music.Playing, "Con la tienda abierta suena lleno");
+
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Cleanup || sim.Phase == Phase.Closing; }, 120f, "atender a todos");
+            yield return null;
+            Assert.AreEqual(MusicCue.Closing, music.Cue, "Al cerrar el local suena cierre");
+            Assert.AreSame(music.closing, music.Playing);
+            Assert.Greater(Haptics.Count, vibrationsBefore, "Cobrar y los anillos listos vibran");
+
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Closing; }, 60f, "cerrar la caja");
+            game.botPlays = false;
+            yield return null;
+            Assert.AreSame(music.closing, music.Playing, "El menú del cierre sigue con la misma pista");
+            Assert.IsTrue(game.closingMenu.IsOpen);
+            Assert.IsTrue(settings.gearButton.gameObject.activeInHierarchy, "El engranaje queda sobre la banda del cierre");
+            yield return new WaitForSeconds(2.5f);
+            Assert.AreEqual("Day 1 cleared", game.closingMenu.titleText.text);
+            yield return Capture(game, "56-resultado-ingles");
+
+            game.closingMenu.OpenShop();
+            yield return null;
+            Assert.AreEqual("Shopping for day 2", game.closingMenu.titleText.text);
+            yield return Capture(game, "57-compras-ingles");
+
+            // De vuelta al español desde el cierre: la tienda se vuelve a escribir.
+            settings.gearButton.onClick.Invoke();
+            yield return null;
+            settings.spanishButton.onClick.Invoke();
+            settings.doneButton.onClick.Invoke();
+            yield return null;
+            Assert.AreEqual(Language.Spanish, Loc.Current);
+            Assert.AreEqual("Compras para el día 2", game.closingMenu.titleText.text);
+            yield return Capture(game, "58-compras-espanol");
+        }
+
+        static Button[] BarButtons(Image[] bars)
+        {
+            var buttons = new Button[bars.Length];
+            for (int i = 0; i < bars.Length; i++)
+            {
+                buttons[i] = bars[i].GetComponentInParent<Button>(true);
+                Assert.IsNotNull(buttons[i], "Cada barrita se puede tocar");
+            }
+            return buttons;
+        }
+
+        [UnityTest]
         [Timeout(240000)]
         public IEnumerator DayFive_ShowsTheQueue_AndTheBotHandlesThreeRecipes()
         {

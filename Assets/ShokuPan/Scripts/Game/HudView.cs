@@ -79,7 +79,7 @@ namespace ShokuPan.Game
             coinsText = UiFactory.Text("Monedas", bar, "0", 15f, Palette.Cream, TextAlignmentOptions.Left);
             UiFactory.Place(coinsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, -2f), new Vector2(64f, 22f));
 
-            dayText = UiFactory.Text("Dia", bar, "Día 1", 12f, Palette.Gold, TextAlignmentOptions.Center);
+            dayText = UiFactory.Text("Dia", bar, Texts.DayLabel(1), 12f, Palette.Gold, TextAlignmentOptions.Center);
             UiFactory.Place(dayText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -1f), new Vector2(150f, 18f));
             phaseText = UiFactory.Text("Fase", bar, "", 9.5f, Palette.Cream);
             phaseText.textWrappingMode = TextWrappingModes.NoWrap;
@@ -143,6 +143,13 @@ namespace ShokuPan.Game
             stockDay = -1;
         }
 
+        /// <summary>Cambió el idioma: el día y la fase se vuelven a escribir.</summary>
+        public void Relocalize()
+        {
+            shownDay = -1;
+            shownPhaseKey = -1;
+        }
+
         /// <summary>El consejo de la flecha del tutorial; vacío vuelve a mostrar la fase.</summary>
         public void SetTutorialText(string text)
         {
@@ -172,7 +179,7 @@ namespace ShokuPan.Game
             if (day != shownDay)
             {
                 shownDay = day;
-                dayText.text = day == 0 ? "Con la abuela" : "Día " + day;
+                dayText.text = Texts.DayLabel(day);
             }
 
             RefreshPhase(sim, rules);
@@ -275,28 +282,10 @@ namespace ShokuPan.Game
                     phaseText.color = Palette.Gold;
                     Juice.Punch(phaseText.transform, 0.12f, 0.2f);
                 }
-                else if (sim.InTutorial)
-                {
-                    phaseText.color = Palette.Cream;
-                    switch (sim.Phase)
-                    {
-                        case Phase.Prep: phaseText.text = "Tu primer pan, con la abuela"; break;
-                        case Phase.Open: phaseText.text = "Tienda abierta: tu primer cliente"; break;
-                        case Phase.Cleanup: phaseText.text = "Cierre: friega y cierra la caja"; break;
-                        default: phaseText.text = ""; break;
-                    }
-                }
                 else
                 {
                     phaseText.color = Palette.Cream;
-                    switch (sim.Phase)
-                    {
-                        // Sin "·": en monogram el punto medio sale alto.
-                        case Phase.Prep: phaseText.text = "Preparación: abre en " + left + " s"; break;
-                        case Phase.Open: phaseText.text = "Tienda abierta: clientes " + done + "/" + total; break;
-                        case Phase.Cleanup: phaseText.text = "Cierre: friega y cierra la caja"; break;
-                        default: phaseText.text = "Cierre"; break;
-                    }
+                    phaseText.text = sim.InTutorial ? Texts.TutorialPhaseLine(sim.Phase) : Texts.PhaseLine(sim.Phase, left, done, total);
                 }
             }
             phaseFill.rectTransform.anchorMax = new Vector2(fraction, 1f);
@@ -390,12 +379,12 @@ namespace ShokuPan.Game
             {
                 dayAnnounced = true;
                 lastPhase = Phase.Prep;
-                ShowBanner(sim.InTutorial ? "Hace muchos años..." : "Día " + sim.Day, Palette.Gold);
+                ShowBanner(sim.InTutorial ? Texts.BannerTutorial : Texts.BannerDay(sim.Day), Palette.Gold);
             }
             if (sim.Phase != lastPhase)
             {
-                if (sim.Phase == Phase.Open) ShowBanner("¡Abrimos!", Palette.Cream);
-                else if (sim.Phase == Phase.Cleanup) ShowBanner("¡A cerrar!", Palette.Orange);
+                if (sim.Phase == Phase.Open) ShowBanner(Texts.BannerOpen, Palette.Cream);
+                else if (sim.Phase == Phase.Cleanup) ShowBanner(Texts.BannerClose, Palette.Orange);
                 lastPhase = sim.Phase;
             }
 

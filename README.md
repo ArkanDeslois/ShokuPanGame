@@ -23,6 +23,8 @@ Para ver al bot jugar solo, activar **Bot Plays** en el objeto `Juego`.
 | `Assets/ShokuPan/Scripts/Editor` | Menú **ShokuPan**: generar la escena, configurar el proyecto, simular el balance. |
 | `Assets/ShokuPan/Data/GameData.asset` | **Datos de balance editables**: recetas, ingredientes, estaciones, mejoras, skills, días y reglas. |
 | `Assets/ShokuPan/Art/Placeholder` | Arte provisional. Se reemplaza sobrescribiendo cada PNG con el mismo nombre. |
+| `Assets/ShokuPan/Audio/Music` | Las 4 pistas de música (`abuela`, `cocina`, `lleno`, `cierre`). Se cambian sobrescribiendo el WAV con el mismo nombre. |
+| `Assets/Plugins/iOS` | La vibración en iOS (UIKit). |
 | `Assets/ShokuPan/Tests` | Pruebas de las reglas (EditMode) y una partida completa del bot en la escena (PlayMode). |
 | `Tools` | Scripts para trabajar sin abrir el editor. |
 
@@ -60,6 +62,37 @@ Días 1 a 21 con las 11 recetas del GDD:
   suelta confeti y suena una fanfarria.
   Sin post-procesado ni sacudidas de cámara.
 
+## Idiomas y ajustes
+
+- **Español e inglés.** El juego arranca en el idioma del teléfono (español si está en español, catalán
+  o vasco; si no, inglés) y se cambia desde el **engranaje** de arriba a la derecha, incluso a mitad de una
+  frase de la abuela o en el menú del cierre. Los textos de la interfaz están en
+  [Texts.cs](Assets/ShokuPan/Scripts/Game/Texts.cs). Los de los datos (recetas, ingredientes, mejoras,
+  habilidades y avisos de los días) tienen su campo en inglés en `GameData.asset`: `nameEn`, `originEn`,
+  `howToEn`, `descriptionEn` y `popupEn`. Si un campo en inglés queda vacío, se muestra el español.
+- **Ajustes** (engranaje): música y efectos en 5 barritas (el ícono silencia y vuelve al nivel de antes),
+  vibración sí/no e idioma. Con el menú abierto el día se detiene. Se guardan en el teléfono (PlayerPrefs),
+  no en la partida: borrar la partida no los cambia.
+- **Vibración** ([Haptics.cs](Assets/ShokuPan/Scripts/Game/Haptics.cs)), solo en momentos clave:
+
+  | Momento | Vibración |
+  | --- | --- |
+  | Cobrar a un cliente; la fermentadora, el horno o la plancha terminan solos | toque suave |
+  | Algo se está quemando o pasando | aviso |
+  | Algo se echó a perder | aviso doble |
+  | Se fue un cliente | golpe fuerte |
+  | Día superado; mejora o habilidad nueva | éxito |
+  | Día perdido | error |
+  | Un ingrediente comprado llega a la despensa | toque suave |
+
+  Android usa el vibrador del sistema (efectos predefinidos desde Android 10) e iOS los generadores de
+  UIKit ([ShokuPanHaptics.mm](Assets/Plugins/iOS/ShokuPanHaptics.mm)). En el editor no vibra.
+- **Música** ([MusicPlayer.cs](Assets/ShokuPan/Scripts/Game/MusicPlayer.cs)): `abuela` en el tutorial y su
+  historia, `cocina` en la preparación, `lleno` con la tienda abierta y `cierre` desde que se cierra el local
+  hasta el menú del cierre (sin cortarse en medio), también al perder el día. Las pistas se funden al cambiar;
+  cocina y lleno siguen donde quedaron. Cada pista se repite fundiéndose consigo misma antes de terminar.
+  El volumen relativo de cada una se ajusta en el objeto `Juego/Música`.
+
 ## Balancear sin programar
 
 Todo lo que el GDD marca como propuesta está en `GameData.asset`: precios, tiempos, clientes por día,
@@ -92,7 +125,7 @@ Para volver a la regla del GDD sin cambios (los clientes piden cualquier receta 
 
 # Lo mismo dentro de Unity, sin abrir el editor (con el editor cerrado)
 .\Tools\unity.ps1 editmode
-.\Tools\unity.ps1 playmode   # el bot juega el tutorial y el día 1; deja capturas en Logs\captures
+.\Tools\unity.ps1 playmode   # el bot juega el tutorial y el día 1 (también en inglés); deja capturas en Logs\captures
 .\Tools\unity.ps1 build      # configura el proyecto y regenera la escena
 
 # Regenerar el arte provisional

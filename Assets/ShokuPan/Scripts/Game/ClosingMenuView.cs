@@ -141,7 +141,11 @@ namespace ShokuPan.Game
             Image band = UiFactory.Image("Banda", card, panel, Palette.Orange, true);
             UiFactory.Band((RectTransform)band.transform, true, 0f, 44f);
             titleText = UiFactory.Text("Titulo", band.transform, "", 18f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
-            UiFactory.Stretch(titleText.rectTransform, 8f, 8f);
+            UiFactory.Stretch(titleText.rectTransform, 44f, 44f);   // a la derecha queda el engranaje de los ajustes
+            titleText.textWrappingMode = TextWrappingModes.NoWrap;
+            titleText.enableAutoSizing = true;
+            titleText.fontSizeMax = titleText.fontSize;
+            titleText.fontSizeMin = titleText.fontSize * 0.6f;
 
             BuildResultPage(card, art, panel);
             BuildShopPage(card, art, panel, white);
@@ -202,7 +206,7 @@ namespace ShokuPan.Game
             resultNote = UiFactory.Text("Nota", pageRoot, "", 11.5f, Palette.Gray, TextAlignmentOptions.Top);
             UiFactory.Place(resultNote.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -268f), new Vector2(290f, 44f));
 
-            toShopButton = UiFactory.Button("ACompras", pageRoot, panel, "Compras para mañana", 15f, Palette.Orange, Color.white);
+            toShopButton = UiFactory.Button("ACompras", pageRoot, panel, Texts.ToShop, 15f, Palette.Orange, Color.white);
             UiFactory.Place((RectTransform)toShopButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 14f), new Vector2(230f, 42f));
         }
 
@@ -262,17 +266,17 @@ namespace ShokuPan.Game
             scroll.scrollSensitivity = 24f;
 
             // Pie: deshacer y abrir el día.
-            undoButton = UiFactory.Button("Deshacer", pageRoot, panel, "Deshacer", 13f, Palette.Disabled, Palette.Ink);
+            undoButton = UiFactory.Button("Deshacer", pageRoot, panel, Texts.Undo, 13f, Palette.Disabled, Palette.Ink);
             UiFactory.Place((RectTransform)undoButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(12f, 12f), new Vector2(96f, 40f));
 
-            openButton = UiFactory.Button("Abrir", pageRoot, panel, "Abrir", 15f, Palette.Orange, Color.white);
+            openButton = UiFactory.Button("Abrir", pageRoot, panel, Texts.OpenDay(1), 15f, Palette.Orange, Color.white);
             RectTransform open = (RectTransform)openButton.transform;
             open.anchorMin = new Vector2(0f, 0f);
             open.anchorMax = new Vector2(1f, 0f);
             open.pivot = new Vector2(0.5f, 0f);
             open.offsetMin = new Vector2(116f, 12f);
             open.offsetMax = new Vector2(-12f, 52f);
-            openLabel = openButton.GetComponentInChildren<TextMeshProUGUI>();
+            openLabel = openButton.GetComponentInChildren<TextMeshProUGUI>(true);
         }
 
         void BuildFailedPage(Transform card, Sprite panel)
@@ -283,7 +287,7 @@ namespace ShokuPan.Game
             failedText = UiFactory.Text("Texto", pageRoot, "", 14.5f, Palette.Ink, TextAlignmentOptions.Center);
             UiFactory.Stretch(failedText.rectTransform, 22f, 22f, 30f, 90f);
 
-            retryButton = UiFactory.Button("Reintentar", pageRoot, panel, "Volver al cierre de anoche", 14f, Palette.Orange, Color.white);
+            retryButton = UiFactory.Button("Reintentar", pageRoot, panel, Texts.Retry, 14f, Palette.Orange, Color.white);
             UiFactory.Place((RectTransform)retryButton.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(250f, 44f));
         }
 
@@ -308,7 +312,34 @@ namespace ShokuPan.Game
             undoButton.onClick.AddListener(Undo);
             openButton.onClick.AddListener(OpenNextDay);
             retryButton.onClick.AddListener(Retry);
+            LabelButtons();
             Show(Page.None);
+        }
+
+        /// <summary>Cambió el idioma: los botones y la página abierta se vuelven a escribir.</summary>
+        public void Relocalize()
+        {
+            LabelButtons();
+            switch (page)
+            {
+                case Page.Result: RefreshResult(); break;
+                case Page.Shop: RefreshShop(); break;
+                case Page.Failed: RefreshFailed(); break;
+            }
+        }
+
+        void LabelButtons()
+        {
+            SetLabel(toShopButton, Texts.ToShop);
+            SetLabel(undoButton, Texts.Undo);
+            SetLabel(retryButton, Texts.Retry);
+            if (sim != null) openLabel.text = Texts.OpenDay(sim.Day);
+        }
+
+        static void SetLabel(Button button, string text)
+        {
+            TextMeshProUGUI label = button != null ? button.GetComponentInChildren<TextMeshProUGUI>(true) : null;
+            if (label != null) label.text = text;
         }
 
         /// <summary>Abre o cierra el menú según la fase de la simulación.</summary>
@@ -408,7 +439,7 @@ namespace ShokuPan.Game
         IEnumerator RevealResult(DayResult r)
         {
             for (int i = 0; i < stars.Length; i++) stars[i].transform.localScale = Vector3.zero;
-            resultTotal.text = "Ganancia del día: 0";
+            resultTotal.text = Texts.Earnings(0);
             yield return new WaitForSeconds(0.2f);
 
             for (int i = 0; i < stars.Length; i++)
@@ -423,10 +454,10 @@ namespace ShokuPan.Game
             while (t < count)
             {
                 t += Time.deltaTime;
-                resultTotal.text = "Ganancia del día: " + Mathf.RoundToInt(Mathf.Lerp(0f, r.earnings, t / count));
+                resultTotal.text = Texts.Earnings(Mathf.RoundToInt(Mathf.Lerp(0f, r.earnings, t / count)));
                 yield return null;
             }
-            resultTotal.text = "Ganancia del día: " + r.earnings;
+            resultTotal.text = Texts.Earnings(r.earnings);
             Juice.Punch(resultTotal.transform, 0.18f, 0.25f);
             reveal = null;
         }
@@ -434,48 +465,46 @@ namespace ShokuPan.Game
         void RefreshResult()
         {
             DayResult r = sim.LastResult;
-            titleText.text = "Día " + r.day + " superado";
+            titleText.text = Texts.DayPassed(r.day);
 
             for (int i = 0; i < stars.Length; i++)
                 stars[i].sprite = art.Get(i < r.stars ? "star" : "star_off");
 
             var labels = new List<string>();
             var values = new List<string>();
-            labels.Add("Clientes atendidos");
+            labels.Add(Texts.Served);
             values.Add(r.served + " / " + r.totalCustomers);
-            labels.Add("Ventas");
+            labels.Add(Texts.Sales);
             values.Add("+" + r.sales);
-            labels.Add("Propinas");
+            labels.Add(Texts.Tips);
             values.Add("+" + r.tips);
             if (r.lost > 0)
             {
-                labels.Add("Clientes perdidos (" + r.lost + ")");
+                labels.Add(Texts.LostCustomers(r.lost));
                 values.Add("-" + r.penalties);
             }
             if (r.bonus > 0)
             {
-                labels.Add("Bono por 3 estrellas");
+                labels.Add(Texts.StarBonus);
                 values.Add("+" + r.bonus);
             }
             resultLabels.text = string.Join("\n", labels);
             resultValues.text = string.Join("\n", values);
 
-            resultTotal.text = "Ganancia del día: " + r.earnings;
+            if (reveal == null) resultTotal.text = Texts.Earnings(r.earnings);
 
             string note = "";
-            if (r.urgentSpend > 0) note += "Compras urgentes por teléfono: -" + r.urgentSpend + ". ";
-            if (r.leftoverBreads > 0) note += "Sobraron " + r.leftoverBreads + " panes (no se guardan).";
+            if (r.urgentSpend > 0) note += Texts.UrgentSpend(r.urgentSpend);
+            if (r.leftoverBreads > 0) note += Texts.Leftover(r.leftoverBreads);
             resultNote.text = note;
         }
 
         void RefreshFailed()
         {
             Rules rules = sim.Config.rules;
-            titleText.text = "Día perdido";
-            string text = "Se fueron " + rules.maxLostCustomers + " clientes.\n\n"
-                          + "Vuelves al cierre de anoche, con las monedas de entonces, para comprar distinto.";
-            if (sim.Save.failStreak >= rules.failsBeforeRelief)
-                text += "\n\nEl próximo intento trae " + rules.reliefCustomers + " clientes menos.";
+            titleText.text = Texts.DayLost;
+            string text = Texts.FailedBody(rules.maxLostCustomers);
+            if (sim.Save.failStreak >= rules.failsBeforeRelief) text += Texts.ReliefNext(rules.reliefCustomers);
             failedText.text = text;
         }
 
@@ -486,20 +515,18 @@ namespace ShokuPan.Game
         public void RefreshShop()
         {
             Rules rules = sim.Config.rules;
-            titleText.text = "Compras para el día " + sim.Day;
+            titleText.text = Texts.ShopTitle(sim.Day);
 
             int coins = sim.Coins;
             coinCounter.Tick(coins, 0f);
             starCounter.Tick(sim.Save.stars, 0f);
-            shopNote.text = coins < 0
-                ? "Debes " + (-coins) + ". Las ventas pagan la deuda primero; con deuda no hay mejoras."
-                : "Puedes fiar ingredientes hasta " + rules.debtLimit + " monedas de deuda.";
-            openLabel.text = "Abrir el día " + sim.Day;
+            shopNote.text = coins < 0 ? Texts.Debt(-coins) : Texts.Credit(rules.debtLimit);
+            openLabel.text = Texts.OpenDay(sim.Day);
 
             UiFactory.Clear(shopContent);
             rows.Clear();
 
-            Header("Ingredientes (cada uno rinde " + rules.breadsPerDough + " panes)");
+            Header(Texts.IngredientsHeader(rules.breadsPerDough));
             List<IngredientDef> ingredients = sim.ShopIngredients();
             for (int i = 0; i < ingredients.Count; i++)
             {
@@ -507,14 +534,12 @@ namespace ShokuPan.Game
                 string id = ing.id;
                 ShopBlock block = sim.CanBuyIngredient(id);
                 int cost = ing.cost;
-                Row("ing:" + id, art.Get("sack"), Palette.FromHex(ing.colorHex, Color.white), ing.name,
-                    "Tienes " + sim.GetStock(id), ing.cost.ToString(), "coin", block,
+                Row("ing:" + id, art.Get("sack"), Palette.FromHex(ing.colorHex, Color.white), Texts.Name(ing),
+                    Texts.InStock(sim.GetStock(id)), ing.cost.ToString(), "coin", block,
                     delegate { if (sim.BuyIngredient(id)) Bought("ing:" + id, cost, false, false); });
             }
 
-            Header(sim.UpgradesBoughtTonight >= rules.upgradesPerDay
-                ? "Mejoras (ya compraste la de hoy)"
-                : "Mejoras (una por día, llega mañana)");
+            Header(Texts.UpgradesHeader(sim.UpgradesBoughtTonight >= rules.upgradesPerDay));
             List<UpgradeDef> upgrades = sim.ShopUpgrades();
             for (int i = 0; i < upgrades.Count; i++)
             {
@@ -523,20 +548,20 @@ namespace ShokuPan.Game
                 ShopBlock block = sim.CanBuyUpgrade(id);
                 if (block == ShopBlock.MissingRequirement) continue;   // aparece cuando se compra la anterior
                 int cost = upgrade.cost;
-                Row("up:" + id, art.Get("tray_clean"), Color.white, upgrade.name, upgrade.description,
+                Row("up:" + id, art.Get("tray_clean"), Color.white, Texts.Name(upgrade), Texts.Description(upgrade),
                     upgrade.cost.ToString(), "coin", block,
                     delegate { if (sim.BuyUpgrade(id)) Bought("up:" + id, cost, false, true); });
             }
 
             List<SkillDef> skills = sim.ShopSkills();
-            if (skills.Count > 0) Header("Habilidades del panadero (con estrellas)");
+            if (skills.Count > 0) Header(Texts.SkillsHeader);
             for (int i = 0; i < skills.Count; i++)
             {
                 SkillDef skill = skills[i];
                 string id = skill.id;
                 ShopBlock block = sim.CanBuySkill(id);
                 int cost = skill.starCost;
-                Row("skill:" + id, art.Get("star"), Color.white, skill.name, skill.description,
+                Row("skill:" + id, art.Get("star"), Color.white, Texts.Name(skill), Texts.Description(skill),
                     skill.starCost.ToString(), "star", block,
                     delegate { if (sim.BuySkill(id)) Bought("skill:" + id, cost, true, true); });
             }
@@ -591,7 +616,7 @@ namespace ShokuPan.Game
 
             if (owned)
             {
-                TextMeshProUGUI done = UiFactory.Text("Estado", back.transform, "Comprada", 12f, Palette.Green, TextAlignmentOptions.Right, FontStyles.Bold);
+                TextMeshProUGUI done = UiFactory.Text("Estado", back.transform, Texts.ShopBlockText(ShopBlock.AlreadyOwned), 12f, Palette.Green, TextAlignmentOptions.Right, FontStyles.Bold);
                 UiFactory.Place(done.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(90f, 20f));
                 row.status = done;
                 return;
@@ -604,7 +629,7 @@ namespace ShokuPan.Game
                             new Vector2(-8f, canBuy ? 0f : 5f), new Vector2(84f, canBuy ? 34f : 26f));
             button.interactable = canBuy;
 
-            TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>();
+            TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
             label.margin = new Vector4(0f, 0f, 22f, 0f);
             Image coin = UiFactory.Image("Moneda", button.transform, art.Get(currency), Color.white);
             UiFactory.Place((RectTransform)coin.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(14f, 0f), new Vector2(16f, 16f));
@@ -618,7 +643,7 @@ namespace ShokuPan.Game
         public Button BuyButton(string key)
         {
             ShopRow row;
-            return rows.TryGetValue(key, out row) && row.rect != null ? row.rect.GetComponentInChildren<Button>() : null;
+            return rows.TryGetValue(key, out row) && row.rect != null ? row.rect.GetComponentInChildren<Button>(true) : null;
         }
 
         // ------------------------------------------------------------------
@@ -694,6 +719,7 @@ namespace ShokuPan.Game
             if (!big)
             {
                 // Ingrediente: el saco salta y sube un "+1".
+                Haptics.Play(HapticKind.Light);
                 Juice.Hop(row.icon.transform, 10f, 0.32f);
                 StartCoroutine(FloatText("+1", icon + Vector3.up * 0.02f, Palette.Green, 14f));
                 return;
@@ -713,8 +739,9 @@ namespace ShokuPan.Game
             for (int i = 0; i < Confetti.Length; i++)
                 Juice.UiBurst(fxLayer, pixel, center, 6, Confetti[i], 160f, 340f, 420f, 1.1f, 7f, 90f, 150f, 0.9f);
             Juice.UiBurst(fxLayer, art.Get(stars ? "star" : "p_spark"), center, 5, Color.white, 120f, 240f, 200f, 0.8f, stars ? 16f : 10f, 90f, 120f, 0.6f);
-            StartCoroutine(FloatText(stars ? "¡Habilidad nueva!" : "¡Mejora nueva!", center, Palette.Gold, 16f));
+            StartCoroutine(FloatText(stars ? Texts.NewSkill : Texts.NewUpgrade, center, Palette.Gold, 16f));
             if (sfx != null) sfx.Fanfare();
+            Haptics.Play(HapticKind.Success);
         }
 
         /// <summary>Texto que sube y se desvanece sobre la tienda.</summary>
