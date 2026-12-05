@@ -8,8 +8,8 @@ namespace ShokuPan.Game
 {
     /// <summary>
     /// Dibuja el estado de la simulación: estaciones con sus anillos, el panadero y lo que carga,
-    /// la vitrina, los clientes con su pedido y paciencia, la flecha del tutorial y los efectos.
-    /// No decide nada: todas las reglas viven en GameSim.
+    /// la vitrina, la fila de clientes con su pedido y paciencia, la flecha del tutorial, la abuela
+    /// y los efectos. No decide nada: todas las reglas viven en GameSim.
     /// </summary>
     public partial class KitchenView : MonoBehaviour
     {
@@ -25,6 +25,9 @@ namespace ShokuPan.Game
 
         /// <summary>Cuánto sube el letrero del puesto de moldeado sobre el centro del mueble (24 px).</summary>
         const float SignHeight = 1.5f;
+
+        /// <summary>Paso de los clientes al entrar, avanzar en la fila e irse (unidades por segundo).</summary>
+        const float CustomerSpeed = 4.5f;
 
         [Header("Escena")]
         public Transform playerRoot;
@@ -54,8 +57,8 @@ namespace ShokuPan.Game
         static readonly Vector3 CarryHeight = new Vector3(0f, 2.3f, 0f);
         // Cuadros de la caminata: [vista: 0 abajo, 1 arriba, 2 perfil][cuadro: 0 quieto, 1 y 2 pasos].
         readonly Sprite[,] bakerFrames = new Sprite[3, 3];
-        readonly Sprite[,] customerFrames = new Sprite[2, 3];
-        readonly Sprite[,] customerClothes = new Sprite[2, 3];
+        readonly Sprite[,] customerFrames = new Sprite[3, 3];
+        readonly Sprite[,] customerClothes = new Sprite[3, 3];
         SpriteRenderer carriedItem;
         SpriteRenderer carriedBuns;
         SpriteRenderer carriedFood;
@@ -120,6 +123,7 @@ namespace ShokuPan.Game
             public Image barFill;
             public Vector2 pos;
             public Vector2 target;
+            public int rank;   // lugar en la fila: 0 = frente a la caja
             public bool seen;
             public bool leaving;
             public float leaveTime;
@@ -142,11 +146,12 @@ namespace ShokuPan.Game
         // Preparación
         // ------------------------------------------------------------------
 
-        public void Bind(GameSim sim, ArtLibrary art, HudView hud, List<StationView> views)
+        public void Bind(GameSim sim, ArtLibrary art, HudView hud, DialogueView dialogue, List<StationView> views)
         {
             this.sim = sim;
             this.art = art;
             this.hud = hud;
+            this.dialogue = dialogue;
             config = sim.Config;
             layout = sim.Layout;
 
@@ -172,16 +177,15 @@ namespace ShokuPan.Game
                 for (int f = 0; f < 3; f++)
                 {
                     bakerFrames[v, f] = art.TryGet("baker_" + facings[v] + "_" + f) ?? art.Get("baker");
-                    if (v < 2)
-                    {
-                        customerFrames[v, f] = art.TryGet("customer_" + facings[v] + "_" + f) ?? art.Get("customer");
-                        customerClothes[v, f] = art.TryGet("customer_" + facings[v] + "_" + f + "_ropa");
-                    }
+                    customerFrames[v, f] = art.TryGet("customer_" + facings[v] + "_" + f) ?? art.Get("customer");
+                    customerClothes[v, f] = art.TryGet("customer_" + facings[v] + "_" + f + "_ropa");
                 }
             }
+            LoadTutorialArt(facings);
 
             Juice.ParticleMaterial = unlitMaterial;
             BuildPlayer();
+            BuildGrandma();
             BuildHint();
             arrow = NewSprite("FlechaTutorial", dynamicRoot, "arrow", OrderFx + 10, false);
             arrow.color = Palette.Orange;
@@ -291,6 +295,7 @@ namespace ShokuPan.Game
             RefreshCustomers(dt, time);
             RefreshHint(dt);
             RefreshTutorial(time);
+            RefreshGrandma(dt, time);
             RefreshEffects(dt);
             RefreshFeel(dt);
         }
@@ -694,7 +699,14 @@ namespace ShokuPan.Game
                 else view = p.facing.y > 0f ? 1 : 0;
                 int frame = p.moving ? 1 + (int)(time * 7f) % 2 : 0;
 
-                playerSprite.sprite = bakerFrames[view, frame];
+                // En el tutorial de la abuela, el panadero todavía es un niño.
+                bool kid = KidMode;
+                if (kid != kidShown)
+                {
+                    kidShown = kid;
+                    if (carryHolder != null) carryHolder.localPosition = CarryNow;
+                }
+                playerSprite.sprite = (kid ? kidFrames : bakerFrames)[view, frame];
                 playerSprite.flipX = flip;
                 playerSprite.transform.localPosition = new Vector3(0f, bob, 0f);
             }
@@ -764,6 +776,11 @@ namespace ShokuPan.Game
         // Clientes
         // ------------------------------------------------------------------
 
+        /// <summary>
+        /// La fila frente a la caja va por orden de llegada: el primero frente a la registradora y los
+        /// demás detrás, hacia la izquierda. Cuando alguien se va, los de atrás avanzan. Es solo la
+        /// vista: el panadero puede atender a cualquiera cuyo pedido esté listo.
+        /// </summary>
         void RefreshCustomers(float dt, float time)
         {
             foreach (KeyValuePair<int, CustomerVisual> kv in customers) kv.Value.seen = false;
@@ -774,11 +791,12 @@ namespace ShokuPan.Game
                 CustomerVisual v;
                 if (!customers.TryGetValue(c.id, out v))
                 {
-                    v = CreateCustomer(c);
+                    v = CreateCustomer(c, i);
                     customers[c.id] = v;
                 }
                 v.seen = true;
-                v.target = QueueSpot(c.slot);
+                v.rank = i;
+                v.target = QueueSpot(i);
                 RefreshCustomerUi(v, c, time);
             }
 
@@ -796,15 +814,38 @@ namespace ShokuPan.Game
 
                 Vector2 step = v.target - v.pos;
                 bool moving = step.sqrMagnitude > 0.0004f;
-                v.pos = Vector2.MoveTowards(v.pos, v.target, 7f * dt);
+                v.pos = Vector2.MoveTowards(v.pos, v.target, CustomerSpeed * dt);
                 v.root.transform.position = new Vector3(v.pos.x, v.pos.y, 0f);
                 v.ui.anchoredPosition = v.pos * UiScale;
 
-                // Entran de espaldas (suben hacia la tienda), se van de frente; en la fila miran al panadero.
-                int view = moving && step.y > 0f ? 1 : 0;
+                // Caminando, miran hacia donde van (de perfil al avanzar en la fila). Quietos, el
+                // primero mira la caja (de espaldas) y los demás miran hacia adelante en la fila.
+                int view;
+                bool flip = false;
+                if (moving)
+                {
+                    if (Mathf.Abs(step.x) > Mathf.Abs(step.y))
+                    {
+                        view = 2;
+                        flip = step.x > 0f;   // el perfil está dibujado mirando a la izquierda
+                    }
+                    else view = step.y > 0f ? 1 : 0;
+                }
+                else if (v.leaving) view = 0;
+                else if (v.rank == 0) view = 1;
+                else
+                {
+                    view = 2;
+                    flip = true;
+                }
                 int frame = moving ? 1 + (int)(time * 7f + kv.Key) % 2 : 0;
                 v.body.sprite = customerFrames[view, frame];
-                if (v.clothes != null) v.clothes.sprite = customerClothes[view, frame];
+                v.body.flipX = flip;
+                if (v.clothes != null)
+                {
+                    v.clothes.sprite = customerClothes[view, frame];
+                    v.clothes.flipX = flip;
+                }
 
                 if (!v.leaving) continue;
                 v.leaveTime += dt;
@@ -827,12 +868,21 @@ namespace ShokuPan.Game
             return new Vector2(spot.x, spot.y);
         }
 
-        CustomerVisual CreateCustomer(Customer c)
+        /// <summary>Dónde se ve ahora un cliente (sus pies); si ya no está, su lugar en la fila.</summary>
+        Vector2 CustomerFeet(int customerId, int queueSlot)
+        {
+            CustomerVisual v;
+            return customers.TryGetValue(customerId, out v) ? v.pos : QueueSpot(queueSlot);
+        }
+
+        CustomerVisual CreateCustomer(Customer c, int rank)
         {
             var v = new CustomerVisual();
             v.root = new GameObject("Cliente " + c.id);
             v.root.transform.SetParent(dynamicRoot, false);
-            v.pos = new Vector2(QueueSpot(c.slot).x, layout.customerEntry.y);
+            // Entra desde la calle, abajo, y sube derecho a su lugar en la fila.
+            v.rank = rank;
+            v.pos = new Vector2(QueueSpot(rank).x, layout.customerEntry.y);
             v.target = v.pos;
 
             SpriteRenderer shadow = NewSprite("Sombra", v.root.transform, "shadow", OrderCustomer - 1, false);
@@ -841,12 +891,12 @@ namespace ShokuPan.Game
             v.figure = new GameObject("Figura").transform;
             v.figure.SetParent(v.root.transform, false);
             v.body = NewSprite("Cuerpo", v.figure, "customer", OrderCustomer, true);
-            v.body.sprite = customerFrames[0, 0];
-            if (customerClothes[0, 0] != null)
+            v.body.sprite = customerFrames[1, 0];
+            if (customerClothes[1, 0] != null)
             {
                 // La ropa va en su propia capa: el color de cada cliente no tiñe la cara.
                 v.clothes = NewSprite("Ropa", v.figure, "customer", OrderCustomer + 1, true);
-                v.clothes.sprite = customerClothes[0, 0];
+                v.clothes.sprite = customerClothes[1, 0];
                 v.clothes.color = Palette.CustomerTint(c.id);
             }
             else v.body.color = Palette.CustomerTint(c.id);
@@ -955,38 +1005,51 @@ namespace ShokuPan.Game
         }
 
         /// <summary>
-        /// La flecha guía todo el día 1 y, después, el primer uso de cada estación nueva
-        /// (puesto de matcha, plancha), con la misma lógica que usa el bot.
+        /// La flecha guía el tutorial de la abuela, todo el día 1 y, después, el primer uso de cada
+        /// estación nueva (puesto de matcha, plancha), con la misma lógica que usa el bot. Con la
+        /// abuela, ella explica cada paso en su cuadro; después, el consejo va en la barra de arriba.
         /// </summary>
         void RefreshTutorial(float time)
         {
+            bool grandma = sim.InTutorial && dialogue != null;
             bool tutorialDay = sim.Day <= config.rules.tutorialDays;
-            bool active = !sim.IsPaused && (tutorialDay || sim.AnyStationNeedsGuide);
+            bool active = !sim.IsPaused && (tutorialDay || grandma || sim.AnyStationNeedsGuide);
             if (!active)
             {
                 adviceTimer = 0f;
                 arrow.enabled = false;
                 if (hud != null) hud.SetTutorialText("");
+                if (dialogue != null) dialogue.Say(null);
                 return;
             }
 
             // Se recalcula unas diez veces por segundo; no hace falta en cada frame.
             adviceTimer -= Time.deltaTime;
-            if (adviceTimer <= 0f)
+            bool fresh = adviceTimer <= 0f;
+            if (fresh)
             {
                 adviceTimer = 0.1f;
                 tutorialAdvice = Advisor.Next(sim);
             }
             Advice advice = tutorialAdvice;
 
-            if (!tutorialDay && !AboutNewStation(advice))
+            if (!tutorialDay && !grandma && !AboutNewStation(advice))
             {
                 arrow.enabled = false;
                 if (hud != null) hud.SetTutorialText("");
                 return;
             }
 
-            if (hud != null) hud.SetTutorialText(Texts.Advice(advice.kind));
+            if (grandma)
+            {
+                GrandmaAdvice(advice, fresh);
+                if (hud != null) hud.SetTutorialText("");
+            }
+            else
+            {
+                if (dialogue != null) dialogue.Say(null);
+                if (hud != null) hud.SetTutorialText(Texts.Advice(advice.kind));
+            }
             if (advice.station < 0 || advice.station >= stations.Count)
             {
                 arrow.enabled = false;
@@ -1036,7 +1099,7 @@ namespace ShokuPan.Game
                 case GameEventType.CustomerServed:
                 {
                     // Las monedas saltan del cliente al contador.
-                    Vector2 from = QueueSpot(e.queueSlot) + new Vector2(0f, 1.6f);
+                    Vector2 from = CustomerFeet(e.customerId, e.queueSlot) + new Vector2(0f, 1.6f);
                     Vector2 to = hud != null ? hud.CoinWorldPosition : from + Vector2.up * 6f;
                     int coins = Mathf.Clamp(e.amount + e.tip, 1, 8);
                     for (int i = 0; i < coins; i++)
@@ -1051,7 +1114,7 @@ namespace ShokuPan.Game
 
                 case GameEventType.CustomerLost:
                 {
-                    Vector2 at = QueueSpot(e.queueSlot) + new Vector2(0f, 2.3f);
+                    Vector2 at = CustomerFeet(e.customerId, e.queueSlot) + new Vector2(0f, 2.3f);
                     Fx fx = SpriteFx("face_lost", at, at + Vector2.up * 0.8f, 0.9f, 0f);
                     fx.fade = true;
                     TextFx("-" + config.rules.lostCustomerPenalty, at + new Vector2(0.6f, 0f), Palette.Red);
@@ -1160,6 +1223,7 @@ namespace ShokuPan.Game
             for (int i = 0; i < effects.Count; i++) Destroy(effects[i].go);
             effects.Clear();
             Juice.ClearParticles();
+            grandmaPlaced = false;
         }
 
         // ------------------------------------------------------------------

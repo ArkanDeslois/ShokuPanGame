@@ -26,6 +26,7 @@ namespace ShokuPan.Game
         public JoystickView joystick;
         public PopupView popup;
         public ClosingMenuView closingMenu;
+        public DialogueView dialogue;
         public PhaseLighting lighting;
         public Sfx sfx;
 
@@ -53,6 +54,8 @@ namespace ShokuPan.Game
             public int seed = 1234;
             /// <summary>Partida con la que arrancar (por ejemplo, un día avanzado); null = partida nueva.</summary>
             public SaveState save;
+            /// <summary>La partida nueva empieza con el tutorial de la abuela (como la del jugador).</summary>
+            public bool grandmaTutorial = true;
         }
 
         public static Overrides TestOverrides;
@@ -63,6 +66,8 @@ namespace ShokuPan.Game
         NewsItem shownNews;
         float menuTimer;
         bool botShopped;
+        DayResult storyFor;
+        bool withTutorial = true;
 
         void Awake()
         {
@@ -78,6 +83,7 @@ namespace ShokuPan.Game
                 timeScale = TestOverrides.timeScale;
                 ignoreSave = TestOverrides.ignoreSave;
                 seed = TestOverrides.seed;
+                withTutorial = TestOverrides.grandmaTutorial;
             }
 
             GameConfig config = data != null && !data.IsOutdated ? data.config : GameConfig.CreateDefault();
@@ -87,9 +93,10 @@ namespace ShokuPan.Game
             KitchenLayout kitchenLayout = layout != null ? layout.Build() : KitchenLayout.CreateDefault();
 
             SaveStore.SaveFile file = ignoreSave ? null : SaveStore.Load();
+            // Una partida nueva empieza con la abuela: el tutorial va antes del día 1.
             SaveState save = file != null
                 ? file.current
-                : SaveState.NewGame(config, seed != 0 ? seed : System.Environment.TickCount);
+                : SaveState.NewGame(config, seed != 0 ? seed : System.Environment.TickCount, withTutorial);
             if (TestOverrides != null && TestOverrides.save != null) save = TestOverrides.save;
 
             Sim = new GameSim(config, kitchenLayout, save, file != null ? file.night : null);
@@ -98,8 +105,9 @@ namespace ShokuPan.Game
 
             UiFactory.UseFont(art);   // antes de que las vistas creen textos en juego
             hud.Bind(art);
-            kitchen.Bind(Sim, art, hud, layout != null ? layout.stations : new List<StationView>());
-            closingMenu.Bind(Sim, art);
+            if (dialogue != null) dialogue.Bind(sfx);
+            kitchen.Bind(Sim, art, hud, dialogue, layout != null ? layout.stations : new List<StationView>());
+            closingMenu.Bind(Sim, art, sfx);
             popup.Hide();
 
             Sim.Resume();
@@ -171,15 +179,38 @@ namespace ShokuPan.Game
                 popup.Hide();
             }
 
+            // Al terminar el tutorial de la abuela no hay cierre: una historia lleva al día 1.
+            DayResult result = Sim.LastResult;
+            if (Sim.Phase == Phase.Closing && result != null && result.tutorial && storyFor != result)
+            {
+                storyFor = result;
+                menuTimer = 0f;
+                if (dialogue != null) dialogue.ShowStory(Texts.Story, StoryPictures(), delegate { Sim.FinishClosing(); });
+                else Sim.FinishClosing();
+            }
+
             closingMenu.Sync();
 
-            bool menuOpen = popup.IsOpen || closingMenu.IsOpen;
+            bool menuOpen = popup.IsOpen || closingMenu.IsOpen || (dialogue != null && dialogue.IsBlocking);
             if (!menuOpen) menuTimer = 0f;
             else if (botPlays) BotMenus();
         }
 
+        /// <summary>Un dibujo por página de la historia: el primer pan, nada, la abuela y el panadero.</summary>
+        Sprite[] StoryPictures()
+        {
+            return new[] { art.Bread("shokupan") ?? art.Get("bread"), null, art.TryGet("grandma_face"), art.TryGet("baker_down_0") ?? art.Get("baker") };
+        }
+
         void ShowNews(NewsItem news)
         {
+            // Con la abuela, la bienvenida es ella hablando.
+            if (news.kind == NewsKind.Tutorial && Sim.InTutorial && dialogue != null)
+            {
+                dialogue.ShowPages(Texts.GrandmaIntro, delegate { Sim.DismissNews(); });
+                return;
+            }
+
             Sprite icon = null;
             Color color = Color.white;
             switch (news.kind)
@@ -217,6 +248,12 @@ namespace ShokuPan.Game
             menuTimer += Mathf.Min(Time.unscaledDeltaTime, 0.1f);   // un frame largo no debe saltarse el menú
             if (menuTimer < botMenuSeconds) return;
             menuTimer = 0f;
+
+            if (dialogue != null && dialogue.IsBlocking)
+            {
+                dialogue.Advance();   // un toque completa la página; el siguiente pasa a la otra
+                return;
+            }
 
             if (popup.IsOpen)
             {

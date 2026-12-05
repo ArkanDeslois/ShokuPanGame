@@ -38,6 +38,8 @@ namespace ShokuPan.Core
         public int failStreak;
         /// <summary>El día terminó pero falta confirmar las compras del cierre.</summary>
         public bool pendingShop;
+        /// <summary>Falta el tutorial de la abuela: lo que se juega ahora es ese pan, no el día 1.</summary>
+        public bool tutorialPending;
         public int seed;
 
         public int GetStock(string id)
@@ -78,14 +80,20 @@ namespace ShokuPan.Core
             c.starsPerDay.AddRange(starsPerDay);
             c.failStreak = failStreak;
             c.pendingShop = pendingShop;
+            c.tutorialPending = tutorialPending;
             c.seed = seed;
             return c;
         }
 
-        public static SaveState NewGame(GameConfig config, int seed)
+        /// <param name="withTutorial">
+        /// Empieza con el tutorial de la abuela (si las reglas lo tienen activado). Las pruebas y el
+        /// simulador de balance arrancan directo en el día 1.
+        /// </param>
+        public static SaveState NewGame(GameConfig config, int seed, bool withTutorial = false)
         {
             var s = new SaveState();
             s.day = 1;
+            s.tutorialPending = withTutorial && config.rules.grandmaTutorial;
             s.coins = config.rules.startingCoins;
             s.traysTotal = Math.Max(1, config.rules.startingTrays);
             s.traysDirty = 0;
@@ -401,6 +409,8 @@ namespace ShokuPan.Core
         public int leftoverBreads;
         public int coinsAfter;
         public float seconds;
+        /// <summary>Terminó el tutorial de la abuela: no hay resultado ni compras, sigue la historia.</summary>
+        public bool tutorial;
     }
 
     public enum NewsKind
@@ -443,7 +453,8 @@ namespace ShokuPan.Core
         DayFailed = 17,
         DayStarted = 18,
         BreadDiscarded = 19,
-        FillingDeposited = 20
+        FillingDeposited = 20,
+        TutorialFinished = 21
     }
 
     /// <summary>Lo que acaba de pasar, para que la vista ponga sonido y efectos.</summary>

@@ -28,6 +28,13 @@ Para ver al bot jugar solo, activar **Bot Plays** en el objeto `Juego`.
 
 ## Contenido
 
+Una partida nueva empieza con el **tutorial de la abuela**: el panadero es un niño que sigue a su abuela
+por la cocina, hace un solo pan, lo vende a un cliente, friega y cierra la caja. Ella explica cada paso en un
+cuadro de diálogo (retrato, nombre y texto que se escribe letra por letra) y camina hasta el mueble que toca.
+Una historia corta lleva al **día 1**, que ya es tuyo: 5 clientes, sin prisa, con la flecha y los consejos
+en la barra de arriba. Lo que se gana y se gasta en el tutorial no cuenta (`grandmaTutorial`,
+`tutorialBreads` y `tutorialCustomers` en `GameData.asset`).
+
 Días 1 a 21 con las 11 recetas del GDD:
 
 - **Mesa de moldeado por familia** (Panes, Sandos, Rellenos, Plancha): cada puesto moldea la receta de su
@@ -36,16 +43,21 @@ Días 1 a 21 con las 11 recetas del GDD:
 - **Plancha** (día 13): cocina el chorizo o la chuleta; se lleva a la mesa de la Plancha y luego se trae la masa.
 - **Familiar** (día 21): cada masa da 1 familiar y 2 Shokupan.
 - La flecha del tutorial guía el día 1 y el primer uso de cada estación nueva.
+- **Fila frente a la caja:** los clientes hacen fila por orden de llegada, el primero frente a la
+  registradora, y avanzan cuando alguien se va. Es solo la vista: se puede atender a cualquiera cuyo
+  pedido esté listo.
 
 ## Presentación
 
 - **Tipografía:** [monogram](Assets/ShokuPan/Art/Fonts/monogram-LICENCIA.txt) (CC0, de Vinicius Menezio) en todo el juego,
   como asset SDF de TextMeshPro con una variante con contorno para los textos sobre la cocina.
   `ShokuPan > Regenerar escena del prototipo` la crea si falta y la deja como fuente por defecto.
-- **Caminata en cuatro direcciones** para el panadero y los clientes (de frente, de espaldas y de perfil).
+- **Caminata en cuatro direcciones** para el panadero, el niño, la abuela y los clientes (de frente, de espaldas y de perfil).
 - **Game feel** hecho a mano en [Juice.cs](Assets/ShokuPan/Scripts/Game/Juice.cs) y
   [KitchenView.Feel.cs](Assets/ShokuPan/Scripts/Game/KitchenView.Feel.cs): rebotes, vuelos, partículas por estación,
-  carteles de fase, monedas que suben contando y estrellas que aparecen una por una.
+  carteles de fase, monedas que suben contando y estrellas que aparecen una por una. En la tienda del cierre,
+  las monedas vuelan de la billetera a lo comprado y el contador baja; una mejora o habilidad además destella,
+  suelta confeti y suena una fanfarria.
   Sin post-procesado ni sacudidas de cámara.
 
 ## Balancear sin programar
@@ -80,7 +92,7 @@ Para volver a la regla del GDD sin cambios (los clientes piden cualquier receta 
 
 # Lo mismo dentro de Unity, sin abrir el editor (con el editor cerrado)
 .\Tools\unity.ps1 editmode
-.\Tools\unity.ps1 playmode   # el bot juega el día 1; deja capturas en Logs\captures
+.\Tools\unity.ps1 playmode   # el bot juega el tutorial y el día 1; deja capturas en Logs\captures
 .\Tools\unity.ps1 build      # configura el proyecto y regenera la escena
 
 # Regenerar el arte provisional

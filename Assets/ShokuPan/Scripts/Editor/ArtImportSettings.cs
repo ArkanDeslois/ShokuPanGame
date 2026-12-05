@@ -38,12 +38,13 @@ namespace ShokuPan.EditorTools
             settings.spriteExtrude = 0;
             settings.spriteGenerateFallbackPhysicsShape = false;
             // Los personajes (y sus cuadros de caminata) se apoyan en los pies; lo demás va por su centro.
-            settings.spriteAlignment = (int)(name.StartsWith("baker") || name.StartsWith("customer")
-                ? SpriteAlignment.BottomCenter
-                : SpriteAlignment.Center);
+            bool character = name.StartsWith("baker") || name.StartsWith("customer") || name.StartsWith("kid_")
+                             || (name.StartsWith("grandma_") && name != "grandma_face");
+            settings.spriteAlignment = (int)(character ? SpriteAlignment.BottomCenter : SpriteAlignment.Center);
 
             if (name == "panel") settings.spriteBorder = new Vector4(12f, 12f, 12f, 12f);
             else if (name == "bubble") settings.spriteBorder = new Vector4(9f, 9f, 9f, 9f);
+            else if (name == "dialog") settings.spriteBorder = new Vector4(4f, 4f, 4f, 4f);   // ventana de diálogo en 9 partes
 
             importer.SetTextureSettings(settings);
         }

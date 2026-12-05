@@ -403,6 +403,42 @@ def customer_layers(view, step):
     body, bd = canvas(16, 32)
     clothes, cd = canvas(16, 32)
 
+    if view == "side":
+        # De perfil, mirando a la izquierda: para avanzar en la fila hacia la caja.
+        bd.ellipse([5, 4, 11, 10], fill=HAIR)
+        box(bd, 5, 8, 5, 6, SKIN)
+        bd.point([(4, 11)], fill=SKIN)               # nariz
+        bd.point([(6, 10)], fill=INK)                # ojo
+        box(bd, 9, 8, 2, 4, HAIR)                    # nuca
+        arm_x = {0: 7, 1: 5, 2: 9}[step]
+        if step == 0:
+            box(bd, 6, 25, 2, 5, SHADE_DARK)
+            box(bd, 8, 25, 2, 5, SHADE_DARK)
+            box(bd, 5, 30, 3, 1, INK)
+            box(bd, 8, 30, 3, 1, INK)
+        elif step == 1:
+            box(bd, 4, 25, 2, 5, SHADE_DARK)
+            box(bd, 9, 25, 2, 5, SHADE_DARK)
+            box(bd, 3, 30, 3, 1, INK)
+            box(bd, 9, 30, 3, 1, INK)
+        else:
+            box(bd, 7, 25, 2, 5, SHADE_DARK)
+            box(bd, 6, 25, 2, 4, SHADE_DARK)
+            box(bd, 6, 30, 3, 1, INK)
+            box(bd, 5, 29, 3, 1, INK)
+        bd.point([(arm_x, 22), (arm_x + 1, 22)], fill=SKIN)
+        box(cd, 5, 14, 6, 11, WHITE)                 # ropa
+        box(cd, arm_x, 15, 2, 7, WHITE)              # brazo que se balancea
+        whole = body.copy()
+        whole.alpha_composite(clothes)
+        edge = outline(whole)
+        body_px, edge_px, whole_px = body.load(), edge.load(), whole.load()
+        for y in range(32):
+            for x in range(16):
+                if whole_px[x, y][3] == 0 and edge_px[x, y][3] != 0:
+                    body_px[x, y] = edge_px[x, y]
+        return body, clothes
+
     bd.ellipse([4, 4, 11, 10], fill=HAIR)
     if view == "up":
         box(bd, 5, 8, 6, 5, HAIR)
@@ -431,6 +467,220 @@ def customer_layers(view, step):
             if whole_px[x, y][3] == 0 and edge_px[x, y][3] != 0:
                 body_px[x, y] = edge_px[x, y]
     return body, clothes
+
+
+# ---------------------------------------------------------------------------
+# El tutorial: el niño y la abuela (16 × 32, pies abajo al centro, mismas vistas que el panadero)
+# ---------------------------------------------------------------------------
+
+KID_SHORTS = rgba("#3E5C8A")
+KID_SHOES = rgba("#D9534F")
+CHEEK = rgba("#F2A7A0")
+GRAY_HAIR = rgba("#DCD6CF")
+GRAY_SHADE = rgba("#B3AAA0")
+PLUM = rgba("#8A4F7D")
+SKIRT = rgba("#4B3B5C")
+GLASSES = rgba("#7A5C3E")
+GLASSES_LIGHT = rgba("#B08D6B")
+LENS = rgba("#E3F2FA")
+STOCKING = rgba("#E9D7C3")
+
+
+def kid_frame(view, step):
+    """El niño del tutorial: bajito, cabeza grande y el delantal naranja de la panadería, que le queda grande."""
+    img, d = canvas(16, 32)
+
+    if view == "side":
+        d.ellipse([5, 10, 11, 16], fill=HAIR)
+        box(d, 5, 13, 5, 6, SKIN)                    # cara de perfil
+        d.point([(4, 16)], fill=SKIN)                # nariz
+        d.point([(6, 15)], fill=INK)                 # ojo
+        d.point([(6, 17)], fill=CHEEK)
+        box(d, 9, 12, 2, 5, HAIR)                    # nuca
+        d.point([(5, 12), (6, 11), (4, 13)], fill=HAIR)   # mechones
+        box(d, 5, 19, 6, 7, WHITE)                   # polera
+        box(d, 4, 20, 3, 7, ORANGE)                  # delantal, del lado de adelante
+        box(d, 6, 26, 4, 2, KID_SHORTS)
+        arm_x = {0: 8, 1: 6, 2: 10}[step]
+        box(d, arm_x, 20, 2, 3, WHITE)
+        box(d, arm_x, 23, 2, 1, SKIN)
+        if step == 0:
+            box(d, 6, 28, 2, 2, SKIN)
+            box(d, 8, 28, 2, 2, SKIN)
+            box(d, 5, 30, 3, 1, KID_SHOES)
+            box(d, 8, 30, 3, 1, KID_SHOES)
+        elif step == 1:
+            box(d, 5, 28, 2, 2, SKIN)
+            box(d, 9, 28, 2, 2, SKIN)
+            box(d, 4, 30, 3, 1, KID_SHOES)
+            box(d, 9, 30, 3, 1, KID_SHOES)
+        else:
+            box(d, 7, 28, 2, 2, SKIN)
+            box(d, 6, 28, 2, 1, SKIN)
+            box(d, 6, 30, 3, 1, KID_SHOES)
+            box(d, 5, 29, 3, 1, KID_SHOES)
+        return outline(img)
+
+    d.ellipse([4, 10, 11, 16], fill=HAIR)            # cabeza grande, pelo desordenado
+    if view == "up":
+        box(d, 4, 13, 8, 5, HAIR)
+        box(d, 5, 18, 6, 1, SKIN)                    # cuello
+    else:
+        box(d, 5, 13, 6, 6, SKIN)                    # cara
+        d.point([(5, 13), (8, 13), (10, 13)], fill=HAIR)   # flequillo
+        d.point([(6, 15), (9, 15)], fill=INK)
+        d.point([(5, 16), (10, 16)], fill=CHEEK)
+        box(d, 7, 17, 2, 1, MOUTH)
+
+    box(d, 4, 19, 8, 7, WHITE)                       # polera
+    left_hand = 22 if step == 1 else (24 if step == 2 else 23)
+    right_hand = 24 if step == 1 else (22 if step == 2 else 23)
+    box(d, 3, 20, 1, left_hand - 20, WHITE)
+    box(d, 12, 20, 1, right_hand - 20, WHITE)
+    d.point([(3, left_hand), (12, right_hand)], fill=SKIN)
+    box(d, 5, 26, 6, 2, KID_SHORTS)
+
+    if view == "up":
+        box(d, 4, 22, 8, 1, ORANGE)                  # tiras del delantal con su moño
+        d.point([(7, 21), (8, 21), (7, 23), (8, 23)], fill=ORANGE)
+    else:
+        box(d, 5, 20, 6, 7, ORANGE)                  # delantal casi hasta las rodillas
+        box(d, 6, 19, 4, 1, ORANGE)
+
+    left_up = step == 1
+    right_up = step == 2
+    box(d, 5, 28, 2, 1 if left_up else 2, SKIN)
+    box(d, 9, 28, 2, 1 if right_up else 2, SKIN)
+    box(d, 4, 29 if left_up else 30, 3, 1, KID_SHOES)
+    box(d, 9, 29 if right_up else 30, 3, 1, KID_SHOES)
+    return outline(img)
+
+
+def grandma_frame(view, step):
+    """La abuela: moño gris, lentes redondos, chaleco morado y el mismo delantal naranja."""
+    img, d = canvas(16, 32)
+
+    if view == "side":
+        d.ellipse([9, 1, 12, 4], fill=GRAY_HAIR)     # moño atrás
+        d.point([(9, 5)], fill=GRAY_SHADE)
+        d.ellipse([5, 5, 11, 11], fill=GRAY_HAIR)
+        box(d, 5, 8, 5, 7, SKIN)                     # cara de perfil
+        d.point([(4, 11)], fill=SKIN)                # nariz
+        d.point([(4, 10), (6, 10), (7, 10), (8, 10)], fill=GLASSES_LIGHT)   # lentes y patilla
+        d.point([(5, 10)], fill=INK)                 # ojo
+        d.point([(6, 12)], fill=CHEEK)
+        d.point([(5, 13)], fill=MOUTH)
+        box(d, 9, 7, 2, 6, GRAY_HAIR)                # pelo de atrás
+        d.point([(9, 3), (10, 9)], fill=GRAY_SHADE)
+        box(d, 5, 24, 6, 4, SKIRT)
+        box(d, 5, 15, 6, 10, PLUM)                   # chaleco
+        box(d, 4, 17, 3, 9, ORANGE)                  # delantal, del lado de adelante
+        arm_x = {0: 8, 1: 6, 2: 10}[step]
+        box(d, arm_x, 16, 2, 6, PLUM)
+        box(d, arm_x, 22, 2, 1, SKIN)
+        if step == 0:
+            box(d, 6, 28, 2, 2, STOCKING)
+            box(d, 8, 28, 2, 2, STOCKING)
+            box(d, 5, 30, 3, 1, INK)
+            box(d, 8, 30, 3, 1, INK)
+        elif step == 1:
+            box(d, 5, 28, 2, 2, STOCKING)
+            box(d, 9, 28, 2, 2, STOCKING)
+            box(d, 4, 30, 3, 1, INK)
+            box(d, 9, 30, 3, 1, INK)
+        else:
+            box(d, 7, 28, 2, 2, STOCKING)
+            box(d, 6, 28, 2, 1, STOCKING)
+            box(d, 6, 30, 3, 1, INK)
+            box(d, 5, 29, 3, 1, INK)
+        return outline(img)
+
+    # Moño redondo arriba, separado de la cabeza por un nudo más angosto.
+    box(d, 6, 1, 4, 1, GRAY_HAIR)
+    box(d, 5, 2, 6, 3, GRAY_HAIR)
+    box(d, 6, 5, 4, 1, GRAY_SHADE)
+    box(d, 5, 6, 6, 1, GRAY_HAIR)
+    box(d, 4, 7, 8, 5, GRAY_HAIR)
+    d.point([(6, 2), (7, 3)], fill=WHITE)            # brillo del moño
+    if view == "up":
+        box(d, 5, 12, 6, 2, GRAY_HAIR)               # nuca
+        d.point([(7, 8), (8, 8), (6, 10), (9, 11)], fill=GRAY_SHADE)
+        box(d, 6, 14, 4, 1, SKIN)
+    else:
+        box(d, 5, 8, 6, 7, SKIN)                     # cara
+        d.point([(5, 10), (7, 10), (8, 10), (10, 10)], fill=GLASSES_LIGHT)   # lentes redondos
+        d.point([(6, 9), (9, 9)], fill=GLASSES_LIGHT)
+        d.point([(6, 10), (9, 10)], fill=INK)
+        d.point([(5, 12), (10, 12)], fill=CHEEK)
+        d.point([(7, 13), (8, 13)], fill=MOUTH)
+
+    box(d, 4, 24, 8, 4, SKIRT)
+    box(d, 3, 15, 10, 10, PLUM)                      # chaleco
+    left_hand = 21 if step == 1 else (23 if step == 2 else 22)
+    right_hand = 23 if step == 1 else (21 if step == 2 else 22)
+    box(d, 2, 16, 1, left_hand - 16, PLUM)
+    box(d, 13, 16, 1, right_hand - 16, PLUM)
+    d.point([(2, left_hand), (13, right_hand)], fill=SKIN)
+
+    if view == "up":
+        box(d, 4, 20, 8, 1, ORANGE)                  # tiras del delantal con su moño
+        d.point([(7, 19), (8, 19), (7, 21), (8, 21), (6, 22), (9, 22)], fill=ORANGE)
+    else:
+        box(d, 5, 17, 6, 9, ORANGE)                  # delantal
+        box(d, 6, 15, 4, 2, ORANGE)
+        d.point([(7, 21), (8, 21)], fill=rgba("#D9761A"))   # bolsillo
+
+    legs_front(d, step, 28, STOCKING, INK)
+    return outline(img)
+
+
+def grandma_face():
+    """Retrato de la abuela para el cuadro de diálogo (16 × 16 más el contorno)."""
+    face, d = canvas(16, 16)
+    d.ellipse([1, 3, 14, 15], fill=GRAY_HAIR)        # pelo
+    d.ellipse([5, 0, 10, 4], fill=GRAY_HAIR)         # moño
+    d.point([(6, 4), (7, 4), (8, 4), (9, 4), (2, 9), (2, 10), (3, 12)], fill=GRAY_SHADE)
+    d.ellipse([3, 5, 12, 15], fill=SKIN)             # cara
+    box(d, 4, 5, 8, 2, GRAY_HAIR)                    # pelo sobre la frente
+    d.point([(5, 6), (8, 6)], fill=GRAY_SHADE)
+    d.rectangle([3, 8, 6, 10], outline=GLASSES, fill=LENS)   # lentes redondos
+    d.rectangle([9, 8, 12, 10], outline=GLASSES, fill=LENS)
+    d.point([(7, 9), (8, 9)], fill=GLASSES)
+    d.point([(3, 8), (6, 8), (3, 10), (6, 10), (9, 8), (12, 8), (9, 10), (12, 10)], fill=SKIN)   # esquinas redondas
+    d.point([(5, 9), (10, 9)], fill=INK)             # ojos
+    d.point([(4, 12), (11, 12)], fill=CHEEK)
+    d.point([(6, 13), (9, 13), (7, 14), (8, 14)], fill=MOUTH)   # sonrisa
+    box(d, 3, 15, 10, 1, PLUM)                       # cuello del chaleco
+    img, _ = canvas(18, 18)
+    img.alpha_composite(face, (1, 1))
+    return outline(img)
+
+
+DIALOG_FILL = rgba("#1D1828")
+DIALOG_LINE = rgba("#4A4060")
+
+
+def dialog():
+    """Ventana de diálogo al estilo de los RPG de 16 bits: borde claro redondeado y fondo oscuro.
+    Se usa en 9 partes (borde de 4 px)."""
+    img, d = canvas(12, 12)
+    box(d, 1, 0, 10, 12, INK)
+    box(d, 0, 1, 12, 10, INK)
+    box(d, 2, 1, 8, 10, CREAM)
+    box(d, 1, 2, 10, 8, CREAM)
+    box(d, 3, 3, 6, 6, DIALOG_LINE)                  # línea fina por dentro del borde
+    box(d, 4, 4, 4, 4, DIALOG_FILL)
+    return img
+
+
+def ui_next():
+    """Triángulo que parpadea al terminar de escribir: toca para seguir."""
+    img, d = canvas(7, 4)
+    box(d, 0, 0, 7, 1, WHITE)
+    box(d, 1, 1, 5, 1, WHITE)
+    box(d, 2, 2, 3, 1, WHITE)
+    d.point([(3, 3)], fill=WHITE)
+    return img
 
 
 # ---------------------------------------------------------------------------
@@ -1000,6 +1250,7 @@ PIXEL = {
     "face_lost": lambda: face(RED, True), "face_empty": lambda: face(rgba("#CFC6B4"), False),
     "tray_clean": lambda: tray_icon(False), "tray_dirty": lambda: tray_icon(True),
     "sign": sign, "noren": noren,
+    "grandma_face": grandma_face, "dialog": dialog, "ui_next": ui_next,
 }
 
 UI = {
@@ -1022,7 +1273,11 @@ def generate():
         for step in range(3):
             name = "baker_%s_%d" % (view, step)
             sprites[name] = save(baker_frame(view, step), "Pixel", name)
-    for view in ("down", "up"):
+            name = "kid_%s_%d" % (view, step)
+            sprites[name] = save(kid_frame(view, step), "Pixel", name)
+            name = "grandma_%s_%d" % (view, step)
+            sprites[name] = save(grandma_frame(view, step), "Pixel", name)
+    for view in ("down", "up", "side"):
         for step in range(3):
             body, clothes = customer_layers(view, step)
             name = "customer_%s_%d" % (view, step)
@@ -1041,18 +1296,20 @@ def generate():
 
 
 def walk_sheet(sprites, path, scale=8):
-    """Hoja de la caminata: panadero (abajo, arriba, perfil) y clientes teñidos."""
-    sheet = Image.new("RGBA", (9 * 18 + 6 * 18, 36), rgba("#F0CC95"))
+    """Hoja de la caminata: panadero, niño y abuela (abajo, arriba, perfil), clientes teñidos y el retrato."""
+    sheet = Image.new("RGBA", (9 * 18 + 2, 4 * 34 + 2), rgba("#F0CC95"))
+    for row, who in enumerate(("baker", "kid", "grandma")):
+        x = 2
+        for view in ("down", "up", "side"):
+            for step in range(3):
+                sheet.alpha_composite(sprites["%s_%s_%d" % (who, view, step)], (x, 2 + row * 34))
+                x += 18
     x = 2
     for view in ("down", "up", "side"):
         for step in range(3):
-            sheet.alpha_composite(sprites["baker_%s_%d" % (view, step)], (x, 2))
-            x += 18
-    for view in ("down", "up"):
-        for step in range(3):
             frame = sprites["customer_%s_%d" % (view, step)].copy()
             frame.alpha_composite(tint(sprites["customer_%s_%d_ropa" % (view, step)], "#7FB2E5"))
-            sheet.alpha_composite(frame, (x, 2))
+            sheet.alpha_composite(frame, (x, 2 + 3 * 34))
             x += 18
     sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST).save(path)
     print("hoja de caminata:", path)
@@ -1122,9 +1379,9 @@ def preview(sprites, path, scale=3):
         put(bread_name, 12 + i * 18, 227)
 
     put("baker", 90 - 8, 150 - 31)
-    for i, (x, color) in enumerate([(22, "#BFE3FF"), (67, "#FFD0D0"), (112, "#D8F5C8"), (157, "#F5E1FF")]):
+    for i, (x, color) in enumerate([(138, "#BFE3FF"), (102, "#FFD0D0"), (66, "#D8F5C8"), (30, "#F5E1FF")]):
         put("customer", x - 8, 314 - 31, color)
-    put("crown", 112 - 6, 314 - 39)
+    put("crown", 66 - 6, 314 - 39)
 
     big = screen.resize((180 * scale, 320 * scale), Image.NEAREST)
     big.save(path)

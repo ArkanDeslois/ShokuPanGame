@@ -8,17 +8,17 @@ namespace ShokuPan.Tests
     public class CustomerTests
     {
         [Test]
-        public void DayOne_HasSixCustomers_WhoNeverLosePatience()
+        public void DayOne_HasFiveCustomers_WhoNeverLosePatience()
         {
             var d = new SimDriver();
-            Assert.AreEqual(6, d.Sim.TotalCustomers);
+            Assert.AreEqual(5, d.Sim.TotalCustomers);
 
             d.Stand(30f + 130f);   // toda la preparación y la tienda abierta sin atender a nadie
 
             Assert.AreEqual(Phase.Open, d.Sim.Phase);
-            Assert.AreEqual(0, d.Sim.Stats.lost, "En el tutorial los clientes no pierden la paciencia");
+            Assert.AreEqual(0, d.Sim.Stats.lost, "En el día 1 los clientes no pierden la paciencia");
             Assert.AreEqual(4, d.Sim.Queue.Count, "La fila admite 4 clientes como máximo");
-            Assert.AreEqual(2, d.Sim.PendingCount, "No entra otro hasta que haya lugar");
+            Assert.AreEqual(1, d.Sim.PendingCount, "No entra otro hasta que haya lugar");
         }
 
         [Test]

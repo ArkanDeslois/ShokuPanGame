@@ -1,13 +1,15 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace ShokuPan.Game
 {
     /// <summary>
-    /// Game feel liviano hecho a mano: rebotes, aplastes, saltos, sacudidas, objetos que vuelan y
-    /// partículas de sprites reciclados. Sin post-procesado ni paquetes externos. Usa el tiempo del
-    /// juego, así que se acelera con timeScale como todo lo demás.
+    /// Game feel liviano hecho a mano: rebotes, aplastes, saltos, sacudidas, objetos que vuelan,
+    /// destellos y partículas recicladas (sprites en el mundo, imágenes en la interfaz). Sin
+    /// post-procesado ni paquetes externos. Usa el tiempo del juego, así que se acelera con
+    /// timeScale como todo lo demás.
     /// </summary>
     public class Juice : MonoBehaviour
     {
@@ -208,6 +210,8 @@ namespace ShokuPan.Game
         class Particle
         {
             public SpriteRenderer renderer;
+            public Image image;   // partícula de interfaz (ui = true): posición local en su capa
+            public bool ui;
             public Vector2 position;
             public Vector2 velocity;
             public float gravity;
@@ -225,11 +229,34 @@ namespace ShokuPan.Game
             public float delay;
             public Action landed;
             public bool flying;
+
+            /// <summary>Su objeto sigue vivo (una capa de interfaz puede destruirse con su menú).</summary>
+            public bool Alive { get { return ui ? image != null : renderer != null; } }
+            public Transform Transform { get { return ui ? image.transform : renderer.transform; } }
+
+            public void SetVisible(bool on)
+            {
+                if (ui) image.enabled = on;
+                else renderer.enabled = on;
+            }
+
+            public void SetColor(Color c)
+            {
+                if (ui) image.color = c;
+                else renderer.color = c;
+            }
+
+            public void Place()
+            {
+                if (ui) image.rectTransform.localPosition = new Vector3(position.x, position.y, 0f);
+                else renderer.transform.position = position;
+            }
         }
 
         readonly List<Particle> particles = new List<Particle>();
         readonly Stack<SpriteRenderer> pool = new Stack<SpriteRenderer>();
-        const int MaxParticles = 220;
+        readonly Stack<Image> uiPool = new Stack<Image>();
+        const int MaxParticles = 260;
 
         /// <summary>
         /// Ráfaga de partículas: salen en un abanico (dirección y apertura en grados), con gravedad
@@ -288,7 +315,8 @@ namespace ShokuPan.Game
 
         Particle Spawn(Sprite sprite, int order)
         {
-            SpriteRenderer r = pool.Count > 0 ? pool.Pop() : null;
+            SpriteRenderer r = null;
+            while (r == null && pool.Count > 0) r = pool.Pop();
             if (r == null)
             {
                 var go = new GameObject("Particula");
@@ -304,43 +332,138 @@ namespace ShokuPan.Game
             return new Particle { renderer = r, life = 0f };
         }
 
+        // ------------------------------------------------------------------
+        // Lo mismo sobre la interfaz: imágenes recicladas en una capa del canvas
+        // ------------------------------------------------------------------
+
+        /// <summary>
+        /// Ráfaga de partículas sobre la interfaz. layer es una capa estirada del canvas (la última
+        /// hija, para quedar encima de todo); la posición va en el mundo (el transform.position de un
+        /// elemento de la interfaz) y velocidades, gravedad y tamaño en unidades del canvas.
+        /// </summary>
+        public static void UiBurst(RectTransform layer, Sprite sprite, Vector3 worldPosition, int count, Color color,
+                                   float speedMin, float speedMax, float gravity, float life, float size,
+                                   float direction = 90f, float spread = 360f, float endScale = 0.3f)
+        {
+            if (sprite == null || layer == null) return;
+            Juice j = Get();
+            Vector2 at = layer.InverseTransformPoint(worldPosition);
+            for (int i = 0; i < count; i++)
+            {
+                if (j.particles.Count >= MaxParticles) return;
+                float angle = (direction + UnityEngine.Random.Range(-spread, spread) * 0.5f) * Mathf.Deg2Rad;
+                float speed = UnityEngine.Random.Range(speedMin, speedMax);
+                Particle p = j.SpawnUi(layer, sprite, size);
+                p.position = at;
+                p.velocity = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * speed;
+                p.gravity = gravity;
+                p.drag = 2.2f;
+                p.maxLife = life * UnityEngine.Random.Range(0.75f, 1.15f);
+                p.startScale = 1f;
+                p.endScale = endScale;
+                p.spin = UnityEngine.Random.Range(-360f, 360f);
+                p.color = color;
+                p.Place();
+                j.particles.Add(p);
+            }
+        }
+
+        /// <summary>Una imagen que vuela en arco sobre la interfaz (las monedas de una compra...).</summary>
+        public static void UiToss(RectTransform layer, Sprite sprite, Color color, Vector3 fromWorld, Vector3 toWorld,
+                                  float duration, float arc, float size, float delay = 0f, Action landed = null)
+        {
+            if (sprite == null || layer == null)
+            {
+                if (landed != null) landed();
+                return;
+            }
+            Juice j = Get();
+            Particle p = j.SpawnUi(layer, sprite, size);
+            p.flying = true;
+            p.from = layer.InverseTransformPoint(fromWorld);
+            p.to = layer.InverseTransformPoint(toWorld);
+            p.position = p.from;
+            p.arc = arc;
+            p.delay = delay;
+            p.maxLife = Mathf.Max(0.05f, duration);
+            p.startScale = 1f;
+            p.endScale = 1f;
+            p.color = color;
+            p.landed = landed;
+            p.Place();
+            p.image.enabled = delay <= 0f;
+            j.particles.Add(p);
+        }
+
+        Particle SpawnUi(RectTransform layer, Sprite sprite, float size)
+        {
+            Image image = null;
+            while (image == null && uiPool.Count > 0) image = uiPool.Pop();
+            if (image == null)
+            {
+                var go = new GameObject("ParticulaUI", typeof(RectTransform));
+                image = go.AddComponent<Image>();
+                image.raycastTarget = false;
+                image.preserveAspect = true;
+            }
+            RectTransform rt = image.rectTransform;
+            if (rt.parent != layer) rt.SetParent(layer, false);
+            rt.SetAsLastSibling();
+            image.gameObject.layer = layer.gameObject.layer;
+            image.gameObject.SetActive(true);
+            image.enabled = true;
+            image.sprite = sprite;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(size, size);
+            rt.localRotation = Quaternion.identity;
+            rt.localScale = Vector3.one;
+            return new Particle { image = image, ui = true, life = 0f };
+        }
+
         void UpdateParticles(float dt)
         {
             for (int i = particles.Count - 1; i >= 0; i--)
             {
                 Particle p = particles[i];
+                if (!p.Alive)
+                {
+                    particles.RemoveAt(i);   // su capa se destruyó con el menú
+                    continue;
+                }
                 if (p.flying && p.delay > 0f)
                 {
                     p.delay -= dt;
                     if (p.delay > 0f) continue;
-                    p.renderer.enabled = true;
+                    p.SetVisible(true);
                 }
 
                 p.life += dt;
                 float k = Mathf.Clamp01(p.life / p.maxLife);
-                Transform t = p.renderer.transform;
+                Transform t = p.Transform;
 
                 if (p.flying)
                 {
                     float e = k * k * (3f - 2f * k);
                     p.position = Vector2.Lerp(p.from, p.to, e) + Vector2.up * (p.arc * Mathf.Sin(k * Mathf.PI));
-                    t.position = p.position;
+                    p.Place();
                     float s = p.startScale * (1f + 0.15f * Mathf.Sin(k * Mathf.PI));
                     t.localScale = new Vector3(s, s, 1f);
-                    p.renderer.color = p.color;
+                    p.SetColor(p.color);
                 }
                 else
                 {
                     p.velocity.y -= p.gravity * dt;
                     p.velocity *= Mathf.Max(0f, 1f - p.drag * dt);
                     p.position += p.velocity * dt;
-                    t.position = p.position;
+                    p.Place();
                     float s = Mathf.Lerp(p.startScale, p.endScale, k);
                     t.localScale = new Vector3(s, s, 1f);
                     t.Rotate(0f, 0f, p.spin * dt);
                     Color c = p.color;
                     c.a *= 1f - k * k;
-                    p.renderer.color = c;
+                    p.SetColor(c);
                 }
 
                 if (k < 1f) continue;
@@ -353,7 +476,13 @@ namespace ShokuPan.Game
 
         void Recycle(Particle p)
         {
-            if (p.renderer == null) return;
+            if (!p.Alive) return;
+            if (p.ui)
+            {
+                p.image.gameObject.SetActive(false);
+                uiPool.Push(p.image);
+                return;
+            }
             p.renderer.gameObject.SetActive(false);
             pool.Push(p.renderer);
         }
@@ -366,11 +495,58 @@ namespace ShokuPan.Game
             instance.particles.Clear();
         }
 
+        // ------------------------------------------------------------------
+        // Destellos que se desvanecen
+        // ------------------------------------------------------------------
+
+        class Fade
+        {
+            public Graphic graphic;
+            public float time;
+            public float duration;
+            public float from;
+            public bool destroy;
+        }
+
+        readonly List<Fade> fades = new List<Fade>();
+
+        /// <summary>El gráfico se desvanece desde su alfa actual; con destroy, se borra al terminar.</summary>
+        public static void FadeOut(Graphic graphic, float duration, bool destroy)
+        {
+            if (graphic == null) return;
+            Juice j = Get();
+            for (int i = j.fades.Count - 1; i >= 0; i--)
+                if (j.fades[i].graphic == graphic) j.fades.RemoveAt(i);
+            j.fades.Add(new Fade { graphic = graphic, duration = Mathf.Max(0.01f, duration), from = graphic.color.a, destroy = destroy });
+        }
+
+        void UpdateFades(float dt)
+        {
+            for (int i = fades.Count - 1; i >= 0; i--)
+            {
+                Fade f = fades[i];
+                if (f.graphic == null)
+                {
+                    fades.RemoveAt(i);
+                    continue;
+                }
+                f.time += dt;
+                float k = Mathf.Clamp01(f.time / f.duration);
+                Color c = f.graphic.color;
+                c.a = f.from * (1f - k) * (1f - k);
+                f.graphic.color = c;
+                if (k < 1f) continue;
+                fades.RemoveAt(i);
+                if (f.destroy) Destroy(f.graphic.gameObject);
+            }
+        }
+
         void Update()
         {
             float dt = Time.deltaTime;
             UpdateTweens(dt);
             UpdateParticles(dt);
+            UpdateFades(dt);
         }
     }
 }

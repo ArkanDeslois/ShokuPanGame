@@ -123,10 +123,13 @@ namespace ShokuPan.Game
             fillRect.offsetMin = Vector2.zero;
             fillRect.offsetMax = Vector2.zero;
 
-            // Cartel grande del centro (con contorno, sobre la cocina).
+            // Cartel grande del centro (con contorno, sobre la cocina); los largos se achican para caber.
             banner = UiFactory.Text("Cartel", transform, "", 30f, Palette.Gold);
             UiFactory.Outline(banner);
             banner.textWrappingMode = TextWrappingModes.NoWrap;
+            banner.enableAutoSizing = true;
+            banner.fontSizeMax = banner.fontSize;
+            banner.fontSizeMin = banner.fontSize * 0.5f;
             UiFactory.Place(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 60f), new Vector2(340f, 60f));
             banner.gameObject.SetActive(false);
         }
@@ -163,12 +166,13 @@ namespace ShokuPan.Game
             RefreshCoins(sim, dt);
 
             // Al cerrar, la partida ya cuenta el día siguiente: la barra sigue mostrando el que terminó
-            // hasta que empiece la preparación del próximo.
+            // hasta que empiece la preparación del próximo. El tutorial de la abuela va antes del día 1.
             int day = sim.Phase == Phase.Closing && sim.LastResult != null ? sim.LastResult.day : sim.Day;
+            if (sim.InTutorial) day = 0;
             if (day != shownDay)
             {
                 shownDay = day;
-                dayText.text = "Día " + day;
+                dayText.text = day == 0 ? "Con la abuela" : "Día " + day;
             }
 
             RefreshPhase(sim, rules);
@@ -254,6 +258,12 @@ namespace ShokuPan.Game
                     color = Palette.Orange;
                     break;
             }
+            if (sim.InTutorial)
+            {
+                // Con la abuela no hay apuro: sin cuenta regresiva, la tienda abre cuando el pan está listo.
+                key = 60000 + (int)sim.Phase * 100 + (sim.Phase == Phase.Open ? done : 0);
+                if (sim.Phase == Phase.Prep) fraction = 0f;
+            }
             if (tutorial.Length > 0) key = 50000 + tutorial.GetHashCode() % 10000;
 
             if (key != shownPhaseKey)
@@ -264,6 +274,17 @@ namespace ShokuPan.Game
                     phaseText.text = tutorial;
                     phaseText.color = Palette.Gold;
                     Juice.Punch(phaseText.transform, 0.12f, 0.2f);
+                }
+                else if (sim.InTutorial)
+                {
+                    phaseText.color = Palette.Cream;
+                    switch (sim.Phase)
+                    {
+                        case Phase.Prep: phaseText.text = "Tu primer pan, con la abuela"; break;
+                        case Phase.Open: phaseText.text = "Tienda abierta: tu primer cliente"; break;
+                        case Phase.Cleanup: phaseText.text = "Cierre: friega y cierra la caja"; break;
+                        default: phaseText.text = ""; break;
+                    }
                 }
                 else
                 {
@@ -357,16 +378,19 @@ namespace ShokuPan.Game
         {
             if (banner == null) return;
 
-            if (sim.Day != bannerDay)
+            // El tutorial de la abuela (clave 0) se anuncia apenas empieza, mientras ella habla; los días,
+            // cuando se cierran las novedades.
+            int key = sim.InTutorial ? 0 : sim.Day;
+            if (key != bannerDay)
             {
-                bannerDay = sim.Day;
+                bannerDay = key;
                 dayAnnounced = false;
             }
-            if (!dayAnnounced && sim.Phase == Phase.Prep && !sim.IsPaused)
+            if (!dayAnnounced && sim.Phase == Phase.Prep && (!sim.IsPaused || sim.InTutorial))
             {
                 dayAnnounced = true;
                 lastPhase = Phase.Prep;
-                ShowBanner("Día " + sim.Day, Palette.Gold);
+                ShowBanner(sim.InTutorial ? "Hace muchos años..." : "Día " + sim.Day, Palette.Gold);
             }
             if (sim.Phase != lastPhase)
             {

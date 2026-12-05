@@ -93,7 +93,7 @@ namespace ShokuPan.Core
         /// <summary>Lugar que quedará en la vitrina cuando llegue todo lo que ya está en camino (masas incluidas).</summary>
         public int VitrinaRoomAfterPipeline()
         {
-            int perDough = Math.Max(1, Config.rules.breadsPerDough);
+            int perDough = BreadsPerDough;
             return VitrinaCapacity - VitrinaTotal - BreadsInProcessTotal() - DoughsUpstream() * perDough;
         }
 
@@ -277,7 +277,7 @@ namespace ShokuPan.Core
         /// </summary>
         public RecipeDef NextGriddleRecipe()
         {
-            int perDough = Math.Max(1, Config.rules.breadsPerDough);
+            int perDough = BreadsPerDough;
             RecipeDef best = null;
             float bestScore = float.NegativeInfinity;
             for (int i = 0; i < unlockedRecipes.Count; i++)

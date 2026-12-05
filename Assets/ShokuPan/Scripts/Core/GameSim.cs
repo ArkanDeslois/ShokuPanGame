@@ -87,7 +87,7 @@ namespace ShokuPan.Core
             PendingNews = new List<NewsItem>();
             Events = new List<GameEvent>();
 
-            DayDef = config.GetDay(Save.day);
+            DayDef = CurrentDayDef();
             ComputeModifiers();
             RefreshRecipes();
             ResetTrays();
@@ -109,6 +109,19 @@ namespace ShokuPan.Core
         // ------------------------------------------------------------------
 
         public int Day { get { return Save.day; } }
+
+        /// <summary>Se está jugando el tutorial de la abuela (antes del día 1).</summary>
+        public bool InTutorial { get { return Save.tutorialPending; } }
+
+        /// <summary>Panes que rinde una masa hoy (en el tutorial de la abuela, uno solo).</summary>
+        public int BreadsPerDough
+        {
+            get
+            {
+                Rules r = Config.rules;
+                return Math.Max(1, InTutorial ? r.tutorialBreads : r.breadsPerDough);
+            }
+        }
 
         /// <summary>Monedas que muestra el contador: lo guardado más la ganancia del día en curso.</summary>
         public int Coins { get { return Save.coins + (dayOpen ? Stats.Net : 0); } }
@@ -265,7 +278,7 @@ namespace ShokuPan.Core
 
         public void StartDay()
         {
-            DayDef = Config.GetDay(Save.day);
+            DayDef = CurrentDayDef();
             ComputeModifiers();
             RefreshRecipes();
             rng = new Random(unchecked(Save.seed * 31 + Save.day * 7919 + Save.failStreak * 104729));
@@ -308,7 +321,7 @@ namespace ShokuPan.Core
             UpdateInteraction(dt);
             if (IsPaused) return;   // cerrar la caja abre el menú del cierre
 
-            if (Phase == Phase.Prep && PhaseTime >= Config.rules.prepSeconds)
+            if (Phase == Phase.Prep && PrepDone())
             {
                 Phase = Phase.Open;
                 PhaseTime = 0f;
@@ -317,6 +330,28 @@ namespace ShokuPan.Core
             }
 
             UpdateCustomers(dt);
+        }
+
+        /// <summary>La preparación termina por tiempo; en el tutorial de la abuela, cuando el pan llega a la vitrina.</summary>
+        bool PrepDone()
+        {
+            return InTutorial ? VitrinaTotal > 0 : PhaseTime >= Config.rules.prepSeconds;
+        }
+
+        /// <summary>Tabla del día que toca; el tutorial de la abuela usa la suya (un cliente que pide un pan).</summary>
+        DayDef CurrentDayDef()
+        {
+            DayDef table = Config.GetDay(Save.day);
+            if (!InTutorial) return table;
+            return new DayDef
+            {
+                day = Save.day,
+                customers = Math.Max(1, Config.rules.tutorialCustomers),
+                maxOrderSize = 1,
+                normalPatience = table != null ? table.normalPatience : 60f,
+                note = "Tutorial de la abuela",
+                popup = ""
+            };
         }
 
         public void DismissNews()
@@ -537,7 +572,7 @@ namespace ShokuPan.Core
                 if (r.firstOrderOfNoveltyWaits) first.infinitePatience = true;
             }
 
-            bool tutorial = Save.day <= r.tutorialDays;
+            bool tutorial = Save.day <= r.tutorialDays || InTutorial;
             for (int i = 0; i < pending.Count; i++)
             {
                 Customer c = pending[i];
@@ -714,6 +749,12 @@ namespace ShokuPan.Core
 
         void EndDay()
         {
+            if (InTutorial)
+            {
+                FinishTutorial();
+                return;
+            }
+
             Rules r = Config.rules;
             int stars = Stats.lost <= r.threeStarMaxLost ? 3 : (Stats.lost <= r.twoStarMaxLost ? 2 : 0);
             int bonus = stars == 3 ? r.threeStarBonus : 0;
@@ -740,6 +781,37 @@ namespace ShokuPan.Core
             Phase = Phase.Closing;
             ShopOnly = false;
             Emit(GameEventType.DayPassed);
+            RequestSave();
+        }
+
+        /// <summary>
+        /// Fin del tutorial de la abuela. Lo que se ganó y se gastó era de ella: la partida vuelve a como
+        /// empezó (monedas, masa, bandejas) y sigue con el día 1, sin compras de por medio.
+        /// </summary>
+        void FinishTutorial()
+        {
+            LastResult = MakeResult(true, 0, 0, 0);
+            LastResult.tutorial = true;
+            dayOpen = false;
+
+            var seen = new List<string>(Save.seenNews);
+            var used = new List<string>(Save.usedStations);
+            Save = NightSnapshot.Clone();
+            Save.tutorialPending = false;
+            Save.pendingShop = false;
+            for (int i = 0; i < seen.Count; i++)
+                if (!Save.seenNews.Contains(seen[i])) Save.seenNews.Add(seen[i]);
+            for (int i = 0; i < used.Count; i++)
+                if (!Save.usedStations.Contains(used[i])) Save.usedStations.Add(used[i]);
+            NightSnapshot = Save.Clone();
+            LastResult.coinsAfter = Save.coins;
+
+            ClearKitchen();
+            ResetTrays();
+
+            Phase = Phase.Closing;
+            ShopOnly = false;
+            Emit(GameEventType.TutorialFinished);
             RequestSave();
         }
 

@@ -420,7 +420,7 @@ namespace ShokuPan.Core
         /// </summary>
         Item MakeTray(RecipeDef recipe)
         {
-            int perDough = Math.Max(1, Config.rules.breadsPerDough);
+            int perDough = BreadsPerDough;
             int portions = Math.Max(1, recipe.portions);
             int count = Math.Max(1, perDough / portions);
             int leftover = Math.Max(0, perDough - count * portions);

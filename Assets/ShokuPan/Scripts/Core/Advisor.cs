@@ -341,7 +341,7 @@ namespace ShokuPan.Core
         {
             int upstream = sim.DoughsUpstream();
             if (upstream >= sim.FermenterSlots) return false;
-            int perDough = sim.Config.rules.breadsPerDough;
+            int perDough = sim.BreadsPerDough;
 
             if (sim.UncoveredDemandTotal() - upstream * perDough >= 1) return true;
             if (sim.VitrinaRoomAfterPipeline() < SpeculationRoom) return false;
@@ -355,7 +355,8 @@ namespace ShokuPan.Core
             }
 
             missing -= upstream * perDough;
-            return missing >= SpeculationMissing;
+            // Con masas de un pan (tutorial de la abuela) basta con que falte uno.
+            return missing >= Math.Min(SpeculationMissing, perDough);
         }
 
         /// <summary>
@@ -364,7 +365,7 @@ namespace ShokuPan.Core
         /// </summary>
         public static StationState ChooseKneadPuesto(GameSim sim)
         {
-            int perDough = sim.Config.rules.breadsPerDough;
+            int perDough = sim.BreadsPerDough;
             StationState plain = null;
             StationState special = null;
             for (int i = 0; i < sim.Stations.Count; i++)

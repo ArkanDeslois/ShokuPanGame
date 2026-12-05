@@ -15,8 +15,9 @@ using UnityEngine.UI;
 namespace ShokuPan.Tests.PlayMode
 {
     /// <summary>
-    /// Prueba de punta a punta en la escena real: el bot juega el día 1, pasa por el cierre, compra
-    /// y empieza el día 2. De paso guarda capturas en Logs/captures para revisar cómo se ve cada fase.
+    /// Pruebas de punta a punta en la escena real: el bot juega el tutorial de la abuela y el día 1,
+    /// pasa por el cierre, compra y empieza el día 2. De paso guarda capturas en Logs/captures para
+    /// revisar cómo se ve cada fase.
     /// </summary>
     public class BakerySmokeTest
     {
@@ -33,15 +34,15 @@ namespace ShokuPan.Tests.PlayMode
         }
 
         [UnityTest]
-        [Timeout(240000)]
-        public IEnumerator BotPlaysDayOne_ShopsAtTheClosing_AndStartsDayTwo()
+        [Timeout(300000)]
+        public IEnumerator GrandmaTutorial_ThenDayOne_ShopsAtTheClosing_AndStartsDayTwo()
         {
-            // El bot arranca apagado para poder ver la ventana del tutorial antes de que la cierre.
+            // El bot arranca apagado para poder ver a la abuela antes de que pase sus páginas.
             GameController.TestOverrides = new GameController.Overrides
             {
                 botPlays = false,
                 botReactionDelay = 0f,
-                botMenuSeconds = 0.5f,
+                botMenuSeconds = 0.4f,
                 timeScale = 8f,
                 ignoreSave = true,
                 seed = 1234
@@ -54,65 +55,136 @@ namespace ShokuPan.Tests.PlayMode
             Assert.IsNotNull(game, "La escena debe tener un GameController");
             GameSim sim = game.Sim;
             Assert.IsNotNull(sim);
+            Assert.IsTrue(sim.InTutorial, "Una partida nueva empieza con la abuela");
             Assert.AreEqual(1, sim.Day);
-            Assert.AreEqual(1, sim.PendingNews.Count, "El día 1 abre con la ventana del tutorial");
+            Assert.AreEqual(1, sim.PendingNews.Count);
             yield return null;
-            Assert.IsTrue(game.popup.IsOpen, "La ventana del tutorial está abierta");
-            yield return Capture(game, "01-tutorial");
+            Assert.IsNotNull(game.dialogue, "La escena tiene el cuadro de diálogo");
+            Assert.IsTrue(game.dialogue.IsBlocking, "La abuela se presenta y espera un toque");
+            Assert.IsFalse(game.popup.IsOpen, "Sin ventana de bienvenida: habla la abuela");
+
+            // Mientras habla, el toque es para el diálogo, no para el joystick.
+            EventSystem events = EventSystem.current;
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(new PointerEventData(events) { position = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) }, hits);
+            Assert.Greater(hits.Count, 0);
+            Assert.IsNotNull(hits[0].gameObject.GetComponentInParent<DialogueView>(), "El diálogo debe tapar al joystick");
+
+            yield return new WaitForSecondsRealtime(1.8f);   // la primera página se escribe letra por letra
+            yield return Capture(game, "01-abuela-presentacion");
 
             game.botPlays = true;
-            yield return WaitUntil(delegate { return sim.PendingNews.Count == 0 && sim.Phase == Phase.Prep; }, 15f, "cerrar la ventana del tutorial");
-            Assert.IsFalse(game.popup.IsOpen);
+            yield return WaitUntil(delegate { return sim.PendingNews.Count == 0 && !game.dialogue.IsBlocking; }, 20f, "pasar la presentación de la abuela");
+            yield return WaitUntil(delegate { return sim.Player.station == sim.FindStation(StationType.Kneading) && game.dialogue.IsOpen; }, 20f, "ir a amasar con la abuela");
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture(game, "02-abuela-amasando");
+
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Open; }, 60f, "que el pan llegue a la vitrina");
+            Assert.AreEqual(1, sim.VitrinaTotal, "El tutorial hace un solo pan");
+            yield return WaitUntil(delegate { return sim.Queue.Count >= 1; }, 30f, "que llegue el primer cliente");
+            game.botPlays = false;
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capture(game, "03-abuela-primer-cliente");
+            game.botPlays = true;
+
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Closing; }, 60f, "cerrar la caja del tutorial");
+            Assert.IsTrue(sim.LastResult.tutorial);
+            Assert.AreEqual(1, sim.LastResult.served);
+            game.botPlays = false;   // la historia se queda quieta mientras se revisa
+            yield return null;
+            yield return null;
+            Assert.IsTrue(game.dialogue.ShowingStory, "Una historia lleva del tutorial al día 1");
+            Assert.IsFalse(game.closingMenu.IsOpen, "El tutorial no tiene cierre ni compras");
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Capture(game, "04-historia");
+
+            game.botPlays = true;
+            yield return WaitUntil(delegate { return !sim.InTutorial && sim.Phase == Phase.Prep; }, 30f, "terminar la historia");
+            Assert.AreEqual(1, sim.Day);
+            Assert.AreEqual(5, sim.TotalCustomers, "El día 1 trae 5 clientes");
+            Assert.AreEqual(0, sim.PendingNews.Count, "La bienvenida ya la dio la abuela");
+            Assert.AreEqual(sim.Config.rules.startingCoins, sim.Coins, "Lo del tutorial era de la abuela");
             yield return WaitGameSeconds(sim, 16f);
-            yield return Capture(game, "02-preparacion");
+            yield return Capture(game, "05-dia1-preparacion");
 
             yield return WaitUntil(delegate { return sim.Phase == Phase.Open; }, 30f, "abrir la tienda");
-            yield return WaitUntil(delegate { return sim.Queue.Count >= 2 || sim.Stats.served >= 2; }, 40f, "que lleguen clientes");
-            yield return Capture(game, "03-tienda-abierta");
+            game.botPlays = false;   // sin atender, los clientes del día 1 (que no se impacientan) hacen fila
+            yield return WaitUntil(delegate { return sim.Queue.Count >= 3; }, 60f, "que se forme la fila");
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capture(game, "06-dia1-fila");
+            game.botPlays = true;
 
             yield return WaitUntil(delegate { return sim.Phase == Phase.Cleanup || sim.Phase == Phase.Closing; }, 90f, "atender a todos los clientes");
-            if (sim.Phase == Phase.Cleanup) yield return Capture(game, "04-cierre-fregando");
+            if (sim.Phase == Phase.Cleanup) yield return Capture(game, "07-cierre-fregando");
 
             yield return WaitUntil(delegate { return sim.Phase == Phase.Closing; }, 40f, "cerrar la caja");
             game.botPlays = false;   // el menú se queda quieto mientras se revisa
             Assert.IsTrue(sim.LastResult.passed);
-            Assert.AreEqual(6, sim.LastResult.served);
+            Assert.IsFalse(sim.LastResult.tutorial);
+            Assert.AreEqual(5, sim.LastResult.served);
             Assert.AreEqual(0, sim.LastResult.lost);
             Assert.AreEqual(3, sim.LastResult.stars);
             yield return null;
             Assert.IsTrue(game.closingMenu.IsOpen, "El menú del cierre se abre al cerrar la caja");
             Assert.IsFalse(game.closingMenu.ShowingShop, "Primero se cuentan las ganancias");
             yield return new WaitForSeconds(2.5f);   // las estrellas aparecen una por una
-            yield return Capture(game, "05-resultado");
+            yield return Capture(game, "08-resultado");
 
             game.closingMenu.OpenShop();
             yield return null;
             Assert.IsTrue(game.closingMenu.ShowingShop);
-            yield return Capture(game, "06-compras-antes");
+            yield return Capture(game, "09-compras-antes");
+
+            // Comprar una mejora con su botón, como el jugador, a velocidad normal para ver la celebración.
+            // La interfaz se arma desde antes en el tamaño de la captura: así las monedas y el confeti
+            // salen donde se dibujan las filas.
+            Button upgrade = game.closingMenu.BuyButton("up:segunda_bandeja");
+            Assert.IsNotNull(upgrade, "La tienda muestra la segunda bandeja");
+            if (upgrade.interactable)
+            {
+                game.timeScale = 1f;
+                CaptureMode capture = CaptureMode.Begin(game);
+                yield return null;
+                yield return null;
+                int coins = sim.Coins;
+                upgrade = game.closingMenu.BuyButton("up:segunda_bandeja");
+                upgrade.onClick.Invoke();
+                Assert.IsTrue(sim.Save.upgrades.Contains("segunda_bandeja"));
+                Assert.Less(sim.Coins, coins);
+                yield return new WaitForSeconds(0.25f);
+                capture.Snap("10-compra-monedas");
+                yield return new WaitForSeconds(0.5f);
+                capture.Snap("11-compra-mejora");
+                capture.End();
+                game.timeScale = 8f;
+            }
+            else Debug.LogWarning("[ShokuPan] Sin monedas para la segunda bandeja: no se captura la celebración");
 
             BotPlayer.Shop(sim);
             game.closingMenu.RefreshShop();
-            yield return null;
-            yield return Capture(game, "07-compras-despues");
+            yield return new WaitForSeconds(1f);
+            yield return Capture(game, "12-compras-despues");
 
             game.botPlays = true;
             yield return WaitUntil(delegate { return sim.Day == 2 && sim.Phase == Phase.Prep; }, 20f, "empezar el día 2");
             Assert.IsFalse(game.closingMenu.IsOpen);
-            Assert.Greater(sim.GetStock("masa") + sim.Save.upgrades.Count, 0, "El bot compró algo en el cierre");
+            Assert.Greater(sim.GetStock("masa") + sim.Save.upgrades.Count, 0, "Se compró algo en el cierre");
             yield return WaitGameSeconds(sim, 4f);
-            yield return Capture(game, "08-dia-2");
+            yield return Capture(game, "13-dia-2");
         }
 
         [UnityTest]
         [Timeout(120000)]
         public IEnumerator Joystick_MovesTheBaker_AndMenusBlockIt()
         {
+            // Sin la abuela: el día 1 abre con la ventana de bienvenida (como cuando la regla está apagada).
             GameController.TestOverrides = new GameController.Overrides
             {
                 botPlays = false,
                 timeScale = 1f,
                 ignoreSave = true,
-                seed = 5
+                seed = 5,
+                grandmaTutorial = false
             };
 
             yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Single);
@@ -120,6 +192,7 @@ namespace ShokuPan.Tests.PlayMode
             yield return null;
             GameController game = GameController.Instance;
             GameSim sim = game.Sim;
+            Assert.IsFalse(sim.InTutorial);
             EventSystem events = EventSystem.current;
             Assert.IsNotNull(events, "El juego crea su EventSystem al arrancar");
 
@@ -138,6 +211,7 @@ namespace ShokuPan.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.IsFalse(sim.IsPaused);
+            Assert.IsFalse(game.dialogue.IsOpen, "Sin la abuela no hay cuadro de diálogo");
 
             // Sin menús, el toque en el centro de la pantalla es del joystick.
             hits.Clear();
@@ -415,49 +489,79 @@ namespace ShokuPan.Tests.PlayMode
         /// <summary>Dibuja la cámara del juego (mundo e interfaz) a un PNG en Logs/captures.</summary>
         static IEnumerator Capture(GameController game, string name)
         {
-            Camera camera = Camera.main;
-            Assert.IsNotNull(camera, "Falta la cámara principal");
-
-            var pixel = camera.GetComponent<PixelPerfectCamera>();
-            bool pixelWasOn = pixel != null && pixel.enabled;
-            if (pixelWasOn) pixel.enabled = false;
-            float size = camera.orthographicSize;
-            camera.orthographicSize = 10f;
-
-            var target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
-            camera.targetTexture = target;
-
-            // La interfaz se escala a mano al tamaño de la captura.
-            CanvasScaler scaler = game.hud.GetComponentInParent<CanvasScaler>();
-            Canvas canvas = scaler.GetComponent<Canvas>();
-            float scale = canvas.scaleFactor;
-            scaler.enabled = false;
-            canvas.scaleFactor = Width / 360f;
-
+            CaptureMode capture = CaptureMode.Begin(game);
             yield return null;
-            Canvas.ForceUpdateCanvases();
-            camera.Render();
+            capture.Snap(name);
+            capture.End();
+        }
 
-            RenderTexture previous = RenderTexture.active;
-            RenderTexture.active = target;
-            var texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
-            texture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
-            texture.Apply();
-            RenderTexture.active = previous;
+        /// <summary>
+        /// Pone la cámara y la interfaz en el tamaño de la captura (retrato, 540 × 960). En el modo batch
+        /// la pantalla es apaisada: mientras dure, la interfaz se arma como en el teléfono.
+        /// </summary>
+        class CaptureMode
+        {
+            Camera camera;
+            PixelPerfectCamera pixel;
+            bool pixelWasOn;
+            float size;
+            RenderTexture target;
+            CanvasScaler scaler;
+            Canvas canvas;
+            float scale;
 
-            camera.targetTexture = null;
-            camera.orthographicSize = size;
-            if (pixelWasOn) pixel.enabled = true;
-            canvas.scaleFactor = scale;
-            scaler.enabled = true;
+            public static CaptureMode Begin(GameController game)
+            {
+                var c = new CaptureMode();
+                c.camera = Camera.main;
+                Assert.IsNotNull(c.camera, "Falta la cámara principal");
 
-            string folder = Path.Combine(Application.dataPath, "..", "Logs", "captures");
-            Directory.CreateDirectory(folder);
-            File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
+                c.pixel = c.camera.GetComponent<PixelPerfectCamera>();
+                c.pixelWasOn = c.pixel != null && c.pixel.enabled;
+                if (c.pixelWasOn) c.pixel.enabled = false;
+                c.size = c.camera.orthographicSize;
+                c.camera.orthographicSize = 10f;
 
-            UnityEngine.Object.Destroy(texture);
-            target.Release();
-            UnityEngine.Object.Destroy(target);
+                c.target = new RenderTexture(Width, Height, 24, RenderTextureFormat.ARGB32);
+                c.camera.targetTexture = c.target;
+
+                // La interfaz se escala a mano al tamaño de la captura.
+                c.scaler = game.hud.GetComponentInParent<CanvasScaler>();
+                c.canvas = c.scaler.GetComponent<Canvas>();
+                c.scale = c.canvas.scaleFactor;
+                c.scaler.enabled = false;
+                c.canvas.scaleFactor = Width / 360f;
+                return c;
+            }
+
+            public void Snap(string name)
+            {
+                Canvas.ForceUpdateCanvases();
+                camera.Render();
+
+                RenderTexture previous = RenderTexture.active;
+                RenderTexture.active = target;
+                var texture = new Texture2D(Width, Height, TextureFormat.RGB24, false);
+                texture.ReadPixels(new Rect(0, 0, Width, Height), 0, 0);
+                texture.Apply();
+                RenderTexture.active = previous;
+
+                string folder = Path.Combine(Application.dataPath, "..", "Logs", "captures");
+                Directory.CreateDirectory(folder);
+                File.WriteAllBytes(Path.Combine(folder, name + ".png"), texture.EncodeToPNG());
+                UnityEngine.Object.Destroy(texture);
+            }
+
+            public void End()
+            {
+                camera.targetTexture = null;
+                camera.orthographicSize = size;
+                if (pixelWasOn) pixel.enabled = true;
+                canvas.scaleFactor = scale;
+                scaler.enabled = true;
+                target.Release();
+                UnityEngine.Object.Destroy(target);
+            }
         }
     }
 }

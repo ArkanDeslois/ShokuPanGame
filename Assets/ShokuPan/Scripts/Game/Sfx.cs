@@ -16,7 +16,8 @@ namespace ShokuPan.Game
         const int Rate = 22050;
 
         AudioSource source;
-        AudioClip ready, red, bell, cash, lost, pick, spoil, buy, wash, phase, trash;
+        AudioClip ready, red, bell, cash, lost, pick, spoil, buy, wash, phase, trash, blip, fanfare;
+        float lastBlip = -1f;
 
         void Awake()
         {
@@ -34,6 +35,22 @@ namespace ShokuPan.Game
             wash = Notes("wash", new[] { 1245f, 1480f }, 0.05f, 20f);
             phase = Notes("phase", new[] { 523f, 659f, 784f }, 0.12f, 6f);
             trash = Notes("trash", new[] { 220f }, 0.08f, 18f);
+            blip = Notes("blip", new[] { 1320f }, 0.018f, 70f);
+            fanfare = Notes("fanfare", new[] { 784f, 988f, 1175f, 1568f }, 0.08f, 6f);
+        }
+
+        /// <summary>Tecleo del cuadro de diálogo, como en los RPG de antes (uno cada 45 ms como mucho).</summary>
+        public void Blip()
+        {
+            if (Time.unscaledTime - lastBlip < 0.045f) return;
+            lastBlip = Time.unscaledTime;
+            Play(blip, 0.35f);
+        }
+
+        /// <summary>Fanfarria corta al comprar una mejora o una habilidad.</summary>
+        public void Fanfare()
+        {
+            Play(fanfare, 1f);
         }
 
         public void Play(GameEvent e)
@@ -58,15 +75,16 @@ namespace ShokuPan.Game
                 case GameEventType.Purchased: Play(buy); break;
                 case GameEventType.Trashed: Play(trash); break;
                 case GameEventType.PhaseChanged:
+                case GameEventType.TutorialFinished:
                 case GameEventType.DayPassed: Play(phase); break;
                 case GameEventType.DayFailed: Play(lost); break;
             }
         }
 
-        void Play(AudioClip clip)
+        void Play(AudioClip clip, float scale = 1f)
         {
             if (muted || clip == null || source == null) return;
-            source.PlayOneShot(clip, volume);
+            source.PlayOneShot(clip, volume * scale);
         }
 
         /// <summary>Notas seguidas, cada una con ataque corto y caída exponencial.</summary>

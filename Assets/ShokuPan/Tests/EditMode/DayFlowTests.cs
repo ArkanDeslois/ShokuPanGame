@@ -33,7 +33,7 @@ namespace ShokuPan.Tests
             Assert.AreEqual(2, config.GetIngredient("masa").cost);
             Assert.AreEqual(1, config.GetIngredient("canela").cost);
 
-            int[] customers = { 6, 8, 9, 10, 10, 11, 12, 12, 13, 14 };
+            int[] customers = { 5, 8, 9, 10, 10, 11, 12, 12, 13, 14 };
             for (int day = 1; day <= 10; day++)
                 Assert.AreEqual(customers[day - 1], config.GetDay(day).customers, "Día " + day);
             Assert.AreEqual(60f, config.GetDay(5).normalPatience, 0.01f);
@@ -93,10 +93,10 @@ namespace ShokuPan.Tests
             DayResult result = d.Sim.LastResult;
 
             Assert.IsTrue(result.passed);
-            Assert.AreEqual(6, result.served);
+            Assert.AreEqual(5, result.served);
             Assert.AreEqual(0, result.lost);
             Assert.AreEqual(3, result.stars);
-            Assert.AreEqual(6, result.sales);
+            Assert.AreEqual(5, result.sales);
             Assert.AreEqual(3, result.bonus, "0 clientes perdidos: 3 estrellas y bono de 3 monedas");
             Assert.AreEqual(2, d.Sim.Day, "Tras el cierre toca el día 2");
             Assert.AreEqual(result.earnings, d.Sim.Coins);

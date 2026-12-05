@@ -22,7 +22,7 @@ namespace ShokuPan.Game
         float stationFxTimer;
         readonly Dictionary<int, float> ovenSteam = new Dictionary<int, float>();
 
-        Vector2 Hands { get { return (Vector2)playerRoot.position + (Vector2)CarryHeight; } }
+        Vector2 Hands { get { return (Vector2)playerRoot.position + (Vector2)CarryNow; } }
         Vector2 Feet { get { return playerRoot.position; } }
 
         // ------------------------------------------------------------------
@@ -158,7 +158,7 @@ namespace ShokuPan.Game
                 case GameEventType.ItemPicked:
                     if (s == null || carryHolder == null) break;
                     // Lo que se recoge vuela de la estación a las manos y rebota al llegar.
-                    Juice.FlyLocal(carryHolder, (Vector3)(SlotPosition(s, slot) - (Vector2)playerRoot.position), CarryHeight, 0.14f, 0.35f);
+                    Juice.FlyLocal(carryHolder, (Vector3)(SlotPosition(s, slot) - (Vector2)playerRoot.position), CarryNow, 0.14f, 0.35f);
                     Juice.Punch(carryHolder, 0.3f, 0.26f);
                     Juice.Punch(s.view.transform, 0.06f, 0.18f);
                     break;

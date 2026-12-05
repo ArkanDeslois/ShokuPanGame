@@ -187,6 +187,60 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 856a701a237509841a147bd1e29115f0, type: 3}
   - name: shadow
     sprite: {fileID: 21300000, guid: cf75b66d7b2a8c442b1a7fb69adfee60, type: 3}
+  - name: customer_side_0
+    sprite: {fileID: 21300000, guid: eeb16f9a8273c9f45b8d9c727c7275ca, type: 3}
+  - name: customer_side_0_ropa
+    sprite: {fileID: 21300000, guid: 0c74c47fa5c4fdd4ba8b538401862c64, type: 3}
+  - name: customer_side_1
+    sprite: {fileID: 21300000, guid: 5725187f586380f46859a7ffa7bc6490, type: 3}
+  - name: customer_side_1_ropa
+    sprite: {fileID: 21300000, guid: 80f28a1fcb2527c4089d8de907e5984b, type: 3}
+  - name: customer_side_2
+    sprite: {fileID: 21300000, guid: b58b4179ccc3b674983acd9cfa541b7f, type: 3}
+  - name: customer_side_2_ropa
+    sprite: {fileID: 21300000, guid: 8032ee59349519447a72508f64989461, type: 3}
+  - name: dialog
+    sprite: {fileID: 21300000, guid: 839825ace7202a94bb8f5f025d4635da, type: 3}
+  - name: grandma_down_0
+    sprite: {fileID: 21300000, guid: 86ca4a13459158b47855750f9d6d4616, type: 3}
+  - name: grandma_down_1
+    sprite: {fileID: 21300000, guid: c539d350d239cdd45b1d28b2952d173e, type: 3}
+  - name: grandma_down_2
+    sprite: {fileID: 21300000, guid: 0aeb297afabd45a45869ad5566cf5838, type: 3}
+  - name: grandma_face
+    sprite: {fileID: 21300000, guid: d7fa47a3ef5a5394085854708d3a6df8, type: 3}
+  - name: grandma_side_0
+    sprite: {fileID: 21300000, guid: 1b6d9573097c641498784daf90b1fead, type: 3}
+  - name: grandma_side_1
+    sprite: {fileID: 21300000, guid: 180eac57d911f264f9a9bcf391b03f17, type: 3}
+  - name: grandma_side_2
+    sprite: {fileID: 21300000, guid: a90626a995ac9a14eaadd31b2377dfc7, type: 3}
+  - name: grandma_up_0
+    sprite: {fileID: 21300000, guid: bb4b2cd7eabe26748abcb0b2a5d90b99, type: 3}
+  - name: grandma_up_1
+    sprite: {fileID: 21300000, guid: b5745e87e416c3f408ba3568d6881a1d, type: 3}
+  - name: grandma_up_2
+    sprite: {fileID: 21300000, guid: 68b5a5f0554438e4292b41f4cf7ab82c, type: 3}
+  - name: kid_down_0
+    sprite: {fileID: 21300000, guid: d91f8ae34fa34a3419b10ec301b5be40, type: 3}
+  - name: kid_down_1
+    sprite: {fileID: 21300000, guid: eb96aebbd2bd93e43ba41e1d56357f6d, type: 3}
+  - name: kid_down_2
+    sprite: {fileID: 21300000, guid: d3128ea833582484bafc55297989da42, type: 3}
+  - name: kid_side_0
+    sprite: {fileID: 21300000, guid: e70dfc7210263f34e9afb51959e52423, type: 3}
+  - name: kid_side_1
+    sprite: {fileID: 21300000, guid: c8802c8b1b0c77a4cb3f5923daf02692, type: 3}
+  - name: kid_side_2
+    sprite: {fileID: 21300000, guid: 91ddea2d2ff8d6c4dad759567c90c411, type: 3}
+  - name: kid_up_0
+    sprite: {fileID: 21300000, guid: 18ab048d4d10f294cbfb1ae8a041b8ff, type: 3}
+  - name: kid_up_1
+    sprite: {fileID: 21300000, guid: a034d02ead00ca143b9bbedfe640c960, type: 3}
+  - name: kid_up_2
+    sprite: {fileID: 21300000, guid: e63f3291d478eca40bbecbb8bf320711, type: 3}
+  - name: ui_next
+    sprite: {fileID: 21300000, guid: 16b04ccb23b20e241ac0ca37276d5396, type: 3}
   font: {fileID: 11400000, guid: 1aeaf35df7608f142967e3d9acbd18e9, type: 2}
   fontOutline: {fileID: 6628275366158663257, guid: 1aeaf35df7608f142967e3d9acbd18e9, type: 2}
   fontSizeScale: 1.6

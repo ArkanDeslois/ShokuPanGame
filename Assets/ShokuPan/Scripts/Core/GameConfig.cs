@@ -116,6 +116,15 @@ namespace ShokuPan.Core
         public float repeatItemChance = 0.6f;
         /// <summary>Días de tutorial: los clientes no pierden la paciencia.</summary>
         public int tutorialDays = 1;
+        /// <summary>
+        /// Una partida nueva empieza con el tutorial de la abuela: el niño hace un solo pan con ella,
+        /// lo vende y cierra la caja. Después la panadería es suya y empieza el día 1.
+        /// </summary>
+        public bool grandmaTutorial = true;
+        /// <summary>Panes que rinde la masa en el tutorial de la abuela.</summary>
+        public int tutorialBreads = 1;
+        /// <summary>Clientes del tutorial de la abuela.</summary>
+        public int tutorialCustomers = 1;
         public bool firstOrderOfNoveltyWaits = true;
 
         // Economía
@@ -250,7 +259,7 @@ namespace ShokuPan.Core
     public class GameConfig
     {
         /// <summary>Sube cuando cambia la forma de los datos; el editor avisa si el asset es más viejo.</summary>
-        public const int CurrentDataVersion = 2;
+        public const int CurrentDataVersion = 3;
 
         /// <summary>
         /// Versión de estos datos. Empieza en 0 a propósito: Unity deja el valor inicial en los campos
@@ -462,7 +471,7 @@ namespace ShokuPan.Core
             c.skills.Add(Ski("manos_grandes", "Manos grandes", 5, "Cargas dos cosas a la vez", SkillEffect.CarryCapacity, 2, false));
             c.skills.Add(Ski("sonrisa", "Sonrisa", 5, "Las propinas valen 2 monedas", SkillEffect.TipCoins, 2, true));
 
-            c.days.Add(Day(1, 6, 1, 60f, "Shokupan y tutorial", ""));
+            c.days.Add(Day(1, 5, 1, 60f, "Shokupan; la panadería ya es tuya (el tutorial va antes, con la abuela)", ""));
             c.days.Add(Day(2, 8, 1, 60f, "Primera mejora disponible", ""));
             c.days.Add(Day(3, 9, 1, 60f, "Tamago sando", ""));
             c.days.Add(Day(4, 10, 1, 60f, "Cliente VIP", ""));

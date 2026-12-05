@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using ShokuPan.Core;
@@ -11,6 +12,8 @@ namespace ShokuPan.Game
     /// <summary>
     /// El único menú del juego: el cierre. Primero cuenta las ganancias del día y luego deja comprar
     /// ingredientes (con fiado), una mejora por día y skills con estrellas. También muestra el día perdido.
+    /// Cada compra se siente: las monedas vuelan de la billetera a lo comprado y el contador baja;
+    /// una mejora o una habilidad además destella, suelta confeti y suena una fanfarria.
     /// </summary>
     public class ClosingMenuView : MonoBehaviour
     {
@@ -31,6 +34,8 @@ namespace ShokuPan.Game
         public GameObject shopPage;
         public TextMeshProUGUI shopCoins;
         public TextMeshProUGUI shopStars;
+        public Image shopCoinIcon;
+        public Image shopStarIcon;
         public TextMeshProUGUI shopNote;
         public RectTransform shopContent;
         public Button undoButton;
@@ -44,9 +49,73 @@ namespace ShokuPan.Game
 
         enum Page { None, Result, Shop, Failed }
 
+        /// <summary>Una fila de la tienda, para celebrar la compra sobre ella.</summary>
+        class ShopRow
+        {
+            public RectTransform rect;
+            public Image icon;
+            public TextMeshProUGUI status;   // "Comprada"
+        }
+
+        /// <summary>Número de la cabecera que sube o baja contando y destella al cambiar.</summary>
+        class Counter
+        {
+            public TextMeshProUGUI label;
+            public bool redWhenNegative;
+            public bool ready;
+            float value;
+            int target;
+            int shown = int.MinValue;
+            float flash;
+            Color flashColor;
+
+            public void Tick(int next, float dt)
+            {
+                if (label == null) return;
+                if (!ready)
+                {
+                    ready = true;
+                    value = next;
+                    target = next;
+                    flash = 0f;
+                    shown = int.MinValue;
+                }
+                if (next != target)
+                {
+                    flashColor = next < target ? Palette.Red : Palette.Green;
+                    flash = 1f;
+                    target = next;
+                    Juice.Punch(label.transform, 0.3f, 0.25f);
+                }
+                float speed = Mathf.Max(12f, Mathf.Abs(target - value) * 7f);
+                value = Mathf.MoveTowards(value, target, speed * dt);
+                flash = Mathf.MoveTowards(flash, 0f, dt * 2f);
+
+                int n = Mathf.RoundToInt(value);
+                if (n != shown)
+                {
+                    shown = n;
+                    label.text = n.ToString();
+                }
+                Color normal = redWhenNegative && n < 0 ? Palette.Red : Palette.Ink;
+                label.color = Color.Lerp(normal, flashColor, flash);
+            }
+        }
+
+        static readonly Color[] Confetti =
+        {
+            new Color32(0xF2, 0xB5, 0x44, 0xFF), new Color32(0xF2, 0x8C, 0x28, 0xFF), new Color32(0x4C, 0xB0, 0x5C, 0xFF),
+            new Color32(0x6F, 0xB7, 0xE8, 0xFF), new Color32(0xE8, 0x6F, 0x9A, 0xFF)
+        };
+
         GameSim sim;
         ArtLibrary art;
+        Sfx sfx;
         Page page = Page.None;
+        RectTransform fxLayer;
+        readonly Dictionary<string, ShopRow> rows = new Dictionary<string, ShopRow>();
+        readonly Counter coinCounter = new Counter { redWhenNegative = true };
+        readonly Counter starCounter = new Counter();
 
         public bool IsOpen { get { return page != Page.None; } }
         public bool ShowingShop { get { return page == Page.Shop; } }
@@ -145,11 +214,13 @@ namespace ShokuPan.Game
             // Cabecera: monedas, estrellas y la regla del fiado.
             Image coin = UiFactory.Image("Moneda", pageRoot, art.Get("coin"), Color.white);
             UiFactory.Place((RectTransform)coin.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(14f, -8f), new Vector2(22f, 22f));
+            shopCoinIcon = coin;
             shopCoins = UiFactory.Text("Monedas", pageRoot, "0", 19f, Palette.Ink, TextAlignmentOptions.Left, FontStyles.Bold);
             UiFactory.Place(shopCoins.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -6f), new Vector2(80f, 26f));
 
             Image star = UiFactory.Image("Estrella", pageRoot, art.Get("star"), Color.white);
             UiFactory.Place((RectTransform)star.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -8f), new Vector2(22f, 22f));
+            shopStarIcon = star;
             shopStars = UiFactory.Text("Estrellas", pageRoot, "0", 19f, Palette.Ink, TextAlignmentOptions.Left, FontStyles.Bold);
             UiFactory.Place(shopStars.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-12f, -6f), new Vector2(32f, 26f));
 
@@ -220,10 +291,19 @@ namespace ShokuPan.Game
         // En juego
         // ------------------------------------------------------------------
 
-        public void Bind(GameSim sim, ArtLibrary art)
+        public void Bind(GameSim sim, ArtLibrary art, Sfx sfx)
         {
             this.sim = sim;
             this.art = art;
+            this.sfx = sfx;
+            coinCounter.label = shopCoins;
+            starCounter.label = shopStars;
+
+            // Capa de efectos encima de la tarjeta: monedas, chispas y confeti de las compras.
+            fxLayer = UiFactory.Rect("Efectos", root.transform);
+            UiFactory.Stretch(fxLayer);
+            fxLayer.SetAsLastSibling();
+
             toShopButton.onClick.AddListener(delegate { Show(Page.Shop); });
             undoButton.onClick.AddListener(Undo);
             openButton.onClick.AddListener(OpenNextDay);
@@ -242,6 +322,12 @@ namespace ShokuPan.Game
             }
             else if (sim.Phase == Phase.Closing)
             {
+                // El tutorial de la abuela termina con su historia, no con el cierre.
+                if (!sim.ShopOnly && sim.LastResult != null && sim.LastResult.tutorial)
+                {
+                    if (page != Page.None) Show(Page.None);
+                    return;
+                }
                 if (page == Page.None || page == Page.Failed)
                 {
                     bool hasResult = !sim.ShopOnly && sim.LastResult != null && sim.LastResult.passed;
@@ -282,6 +368,12 @@ namespace ShokuPan.Game
         void Show(Page next)
         {
             bool opening = page == Page.None && next != Page.None;
+            if (next == Page.Shop && page != Page.Shop)
+            {
+                // Al abrir la tienda los números aparecen tal cual; después cuentan.
+                coinCounter.ready = false;
+                starCounter.ready = false;
+            }
             page = next;
             root.SetActive(next != Page.None);
             resultPage.SetActive(next == Page.Result);
@@ -397,15 +489,15 @@ namespace ShokuPan.Game
             titleText.text = "Compras para el día " + sim.Day;
 
             int coins = sim.Coins;
-            shopCoins.text = coins.ToString();
-            shopCoins.color = coins < 0 ? Palette.Red : Palette.Ink;
-            shopStars.text = sim.Save.stars.ToString();
+            coinCounter.Tick(coins, 0f);
+            starCounter.Tick(sim.Save.stars, 0f);
             shopNote.text = coins < 0
                 ? "Debes " + (-coins) + ". Las ventas pagan la deuda primero; con deuda no hay mejoras."
                 : "Puedes fiar ingredientes hasta " + rules.debtLimit + " monedas de deuda.";
             openLabel.text = "Abrir el día " + sim.Day;
 
             UiFactory.Clear(shopContent);
+            rows.Clear();
 
             Header("Ingredientes (cada uno rinde " + rules.breadsPerDough + " panes)");
             List<IngredientDef> ingredients = sim.ShopIngredients();
@@ -414,9 +506,10 @@ namespace ShokuPan.Game
                 IngredientDef ing = ingredients[i];
                 string id = ing.id;
                 ShopBlock block = sim.CanBuyIngredient(id);
-                Row(art.Get("sack"), Palette.FromHex(ing.colorHex, Color.white), ing.name,
+                int cost = ing.cost;
+                Row("ing:" + id, art.Get("sack"), Palette.FromHex(ing.colorHex, Color.white), ing.name,
                     "Tienes " + sim.GetStock(id), ing.cost.ToString(), "coin", block,
-                    delegate { if (sim.BuyIngredient(id)) RefreshShop(); });
+                    delegate { if (sim.BuyIngredient(id)) Bought("ing:" + id, cost, false, false); });
             }
 
             Header(sim.UpgradesBoughtTonight >= rules.upgradesPerDay
@@ -429,9 +522,10 @@ namespace ShokuPan.Game
                 string id = upgrade.id;
                 ShopBlock block = sim.CanBuyUpgrade(id);
                 if (block == ShopBlock.MissingRequirement) continue;   // aparece cuando se compra la anterior
-                Row(art.Get("tray_clean"), Color.white, upgrade.name, upgrade.description,
+                int cost = upgrade.cost;
+                Row("up:" + id, art.Get("tray_clean"), Color.white, upgrade.name, upgrade.description,
                     upgrade.cost.ToString(), "coin", block,
-                    delegate { if (sim.BuyUpgrade(id)) RefreshShop(); });
+                    delegate { if (sim.BuyUpgrade(id)) Bought("up:" + id, cost, false, true); });
             }
 
             List<SkillDef> skills = sim.ShopSkills();
@@ -441,9 +535,10 @@ namespace ShokuPan.Game
                 SkillDef skill = skills[i];
                 string id = skill.id;
                 ShopBlock block = sim.CanBuySkill(id);
-                Row(art.Get("star"), Color.white, skill.name, skill.description,
+                int cost = skill.starCost;
+                Row("skill:" + id, art.Get("star"), Color.white, skill.name, skill.description,
                     skill.starCost.ToString(), "star", block,
-                    delegate { if (sim.BuySkill(id)) RefreshShop(); });
+                    delegate { if (sim.BuySkill(id)) Bought("skill:" + id, cost, true, true); });
             }
         }
 
@@ -456,19 +551,22 @@ namespace ShokuPan.Game
             element.preferredHeight = 24f;
         }
 
-        void Row(Sprite icon, Color iconColor, string title, string subtitle, string price, string currency,
+        void Row(string key, Sprite icon, Color iconColor, string title, string subtitle, string price, string currency,
                  ShopBlock block, UnityAction onBuy)
         {
             Sprite panel = art.Get("panel");
             bool owned = block == ShopBlock.AlreadyOwned;
 
             Image back = UiFactory.Image("Fila", shopContent, panel, owned ? new Color(0.86f, 0.93f, 0.84f) : Color.white, true);
+            var row = new ShopRow { rect = back.rectTransform };
+            rows[key] = row;
             var element = back.gameObject.AddComponent<LayoutElement>();
             element.minHeight = 46f;
             element.preferredHeight = 46f;
 
             Image image = UiFactory.Image("Icono", back.transform, icon, iconColor);
             UiFactory.Place((RectTransform)image.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(24f, 24f));
+            row.icon = image;
 
             TextMeshProUGUI name = UiFactory.Text("Nombre", back.transform, title, 13f, Palette.Ink, TextAlignmentOptions.Left, FontStyles.Bold);
             RectTransform nameRect = name.rectTransform;
@@ -495,6 +593,7 @@ namespace ShokuPan.Game
             {
                 TextMeshProUGUI done = UiFactory.Text("Estado", back.transform, "Comprada", 12f, Palette.Green, TextAlignmentOptions.Right, FontStyles.Bold);
                 UiFactory.Place(done.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-10f, 0f), new Vector2(90f, 20f));
+                row.status = done;
                 return;
             }
 
@@ -513,6 +612,139 @@ namespace ShokuPan.Game
             if (canBuy) return;
             TextMeshProUGUI reason = UiFactory.Text("Motivo", back.transform, Texts.ShopBlockText(block), 9.5f, Palette.Red, TextAlignmentOptions.Center);
             UiFactory.Place(reason.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-8f, -15f), new Vector2(84f, 12f));
+        }
+
+        /// <summary>Botón de compra de una fila ("ing:masa", "up:segunda_bandeja", "skill:..."), o null. Para las pruebas.</summary>
+        public Button BuyButton(string key)
+        {
+            ShopRow row;
+            return rows.TryGetValue(key, out row) && row.rect != null ? row.rect.GetComponentInChildren<Button>() : null;
+        }
+
+        // ------------------------------------------------------------------
+        // Celebración de cada compra
+        // ------------------------------------------------------------------
+
+        void Update()
+        {
+            if (sim == null || page != Page.Shop) return;
+            float dt = Time.deltaTime;
+            coinCounter.Tick(sim.Coins, dt);
+            starCounter.Tick(sim.Save.stars, dt);
+        }
+
+        /// <summary>
+        /// Rehace la lista y celebra sobre la fila comprada: las monedas (o estrellas) vuelan de la
+        /// cabecera a la fila; al llegar, la fila rebota con chispas. Una mejora o habilidad además
+        /// destella, muestra "Comprada" con confeti y suena una fanfarria; un ingrediente salta con "+1".
+        /// </summary>
+        void Bought(string key, int price, bool stars, bool big)
+        {
+            RefreshShop();
+            ShopRow row;
+            if (fxLayer == null || !rows.TryGetValue(key, out row)) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(shopContent);
+
+            Transform source = stars ? (shopStarIcon != null ? shopStarIcon.transform : shopStars.transform)
+                                     : (shopCoinIcon != null ? shopCoinIcon.transform : shopCoins.transform);
+            Juice.Punch(source, 0.4f, 0.25f);
+            if (big && row.status != null) row.status.enabled = false;   // aparece cuando llegan las monedas
+
+            Vector3 to = ClampToList(row.icon.transform.position);
+            Sprite sprite = art.Get(stars ? "star" : "coin");
+            int count = Mathf.Clamp(price, 1, big ? 10 : 6);
+            for (int i = 0; i < count; i++)
+            {
+                bool last = i == count - 1;
+                Vector3 jitter = new Vector3(UnityEngine.Random.Range(-0.08f, 0.08f), UnityEngine.Random.Range(-0.05f, 0.05f), 0f);
+                Action landed;
+                if (last) landed = delegate { Landed(key, big, stars); };
+                else landed = delegate { Sparkle(key, 2); };
+                Juice.UiToss(fxLayer, sprite, Color.white, source.position, to + jitter, 0.42f, 60f, 18f, i * 0.05f, landed);
+            }
+        }
+
+        /// <summary>Las monedas no vuelan fuera de la lista visible si la fila quedó tapada por el desplazamiento.</summary>
+        Vector3 ClampToList(Vector3 world)
+        {
+            var viewport = shopContent.parent as RectTransform;
+            if (viewport == null) return world;
+            var corners = new Vector3[4];
+            viewport.GetWorldCorners(corners);
+            world.y = Mathf.Clamp(world.y, corners[0].y, corners[2].y);
+            return world;
+        }
+
+        void Sparkle(string key, int count)
+        {
+            ShopRow row;
+            if (!rows.TryGetValue(key, out row) || row.icon == null) return;
+            Juice.UiBurst(fxLayer, art.Get("p_spark"), ClampToList(row.icon.transform.position), count, Palette.Gold,
+                          60f, 140f, 0f, 0.35f, 9f);
+        }
+
+        void Landed(string key, bool big, bool stars)
+        {
+            ShopRow row;
+            if (!rows.TryGetValue(key, out row) || row.rect == null) return;
+            Vector3 icon = ClampToList(row.icon.transform.position);
+            Juice.Punch(row.rect, big ? 0.08f : 0.05f, 0.28f);
+            Juice.UiBurst(fxLayer, art.Get("p_spark"), icon, big ? 10 : 6, Palette.Gold, 90f, 200f, 0f, 0.45f, 10f);
+
+            if (!big)
+            {
+                // Ingrediente: el saco salta y sube un "+1".
+                Juice.Hop(row.icon.transform, 10f, 0.32f);
+                StartCoroutine(FloatText("+1", icon + Vector3.up * 0.02f, Palette.Green, 14f));
+                return;
+            }
+
+            // Mejora o habilidad: destello, "Comprada", confeti y fanfarria.
+            Image flash = UiFactory.Image("Destello", row.rect, art.Get("panel"), new Color(1f, 1f, 1f, 0.9f), true);
+            UiFactory.Stretch(flash.rectTransform);
+            Juice.FadeOut(flash, 0.4f, true);
+            if (row.status != null)
+            {
+                row.status.enabled = true;
+                Juice.PopIn(row.status.transform, 0.35f);
+            }
+            Vector3 center = ClampToList(row.rect.position);
+            Sprite pixel = art.Get("p_pixel");
+            for (int i = 0; i < Confetti.Length; i++)
+                Juice.UiBurst(fxLayer, pixel, center, 6, Confetti[i], 160f, 340f, 420f, 1.1f, 7f, 90f, 150f, 0.9f);
+            Juice.UiBurst(fxLayer, art.Get(stars ? "star" : "p_spark"), center, 5, Color.white, 120f, 240f, 200f, 0.8f, stars ? 16f : 10f, 90f, 120f, 0.6f);
+            StartCoroutine(FloatText(stars ? "¡Habilidad nueva!" : "¡Mejora nueva!", center, Palette.Gold, 16f));
+            if (sfx != null) sfx.Fanfare();
+        }
+
+        /// <summary>Texto que sube y se desvanece sobre la tienda.</summary>
+        IEnumerator FloatText(string text, Vector3 world, Color color, float size)
+        {
+            TextMeshProUGUI label = UiFactory.Text("Flotante", fxLayer, text, size, color);
+            UiFactory.Outline(label);
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            RectTransform rt = label.rectTransform;
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(220f, 30f);
+            Vector3 start = fxLayer.InverseTransformPoint(world);
+            start.z = 0f;
+            rt.localPosition = start;
+            Juice.PopIn(rt, 0.25f);
+
+            const float duration = 0.9f;
+            float t = 0f;
+            while (t < duration && label != null)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.Clamp01(t / duration);
+                rt.localPosition = start + Vector3.up * (36f * (1f - (1f - k) * (1f - k)));
+                Color c = color;
+                c.a = 1f - k * k * k;
+                label.color = c;
+                yield return null;
+            }
+            if (label != null) Destroy(label.gameObject);
         }
     }
 }

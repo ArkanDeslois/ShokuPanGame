@@ -75,7 +75,8 @@ namespace ShokuPan.EditorTools
             JoystickView joystick;
             ClosingMenuView closing;
             PopupView popup;
-            BuildInterface(camera, out hud, out joystick, out closing, out popup);
+            DialogueView dialogue;
+            BuildInterface(camera, out hud, out joystick, out closing, out popup, out dialogue);
 
             var game = new GameObject("Juego");
             Sfx sfx = game.AddComponent<Sfx>();
@@ -92,6 +93,7 @@ namespace ShokuPan.EditorTools
             controller.joystick = joystick;
             controller.popup = popup;
             controller.closingMenu = closing;
+            controller.dialogue = dialogue;
             controller.lighting = lighting;
             controller.sfx = sfx;
 
@@ -350,7 +352,7 @@ namespace ShokuPan.EditorTools
         // ------------------------------------------------------------------
 
         static void BuildInterface(Camera camera, out HudView hud, out JoystickView joystick,
-                                   out ClosingMenuView closing, out PopupView popup)
+                                   out ClosingMenuView closing, out PopupView popup, out DialogueView dialogue)
         {
             var go = new GameObject("Interfaz", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             go.layer = LayerMask.NameToLayer("UI");
@@ -388,6 +390,12 @@ namespace ShokuPan.EditorTools
             UiFactory.Stretch(popupRect);
             popup = popupRect.gameObject.AddComponent<PopupView>();
             popup.Build(art);
+
+            // La abuela y la historia van encima de todo.
+            RectTransform dialogueRect = UiFactory.Rect("Diálogo", go.transform);
+            UiFactory.Stretch(dialogueRect);
+            dialogue = dialogueRect.gameObject.AddComponent<DialogueView>();
+            dialogue.Build(art);
         }
 
         // ------------------------------------------------------------------

@@ -98,11 +98,13 @@ namespace ShokuPan.Core
             Add(k, StationType.Vitrina, 0, PixelSpace.Rect(8, 226, 96, 18), PixelSpace.Rect(38, 204, 64, 20));
             Add(k, StationType.Counter, 0, PixelSpace.Rect(108, 226, 42, 18), PixelSpace.Rect(108, 204, 34, 20));
 
-            // Fila de clientes en el borde inferior (posición de los pies), con lugar para pedidos de 3.
-            k.queueSpots.Add(PixelSpace.Point(22, 314));
-            k.queueSpots.Add(PixelSpace.Point(67, 314));
-            k.queueSpots.Add(PixelSpace.Point(112, 314));
-            k.queueSpots.Add(PixelSpace.Point(157, 314));
+            // Fila frente a la caja (posición de los pies): el primero frente a la registradora y los
+            // demás detrás, hacia la izquierda, con lugar para pedidos de 3. La vista ubica a cada
+            // cliente por su orden de llegada, así que la fila avanza cuando alguien se va.
+            k.queueSpots.Add(PixelSpace.Point(138, 314));
+            k.queueSpots.Add(PixelSpace.Point(102, 314));
+            k.queueSpots.Add(PixelSpace.Point(66, 314));
+            k.queueSpots.Add(PixelSpace.Point(30, 314));
             k.customerEntry = PixelSpace.Point(90, 352);
 
             return k;

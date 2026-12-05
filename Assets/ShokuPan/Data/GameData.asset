@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GameData
   m_EditorClassIdentifier: ShokuPan.Game::ShokuPan.Game.GameDataAsset
   config:
-    dataVersion: 2
+    dataVersion: 3
     rules:
       prepSeconds: 30
       openSeconds: 120
@@ -50,6 +50,9 @@ MonoBehaviour:
       fadedRecipeWeight: 0.15
       repeatItemChance: 0.6
       tutorialDays: 1
+      grandmaTutorial: 1
+      tutorialBreads: 1
+      tutorialCustomers: 1
       firstOrderOfNoveltyWaits: 1
       startingCoins: 0
       startingDoughs: 2
@@ -446,10 +449,10 @@ MonoBehaviour:
       enabled: 1
     days:
     - day: 1
-      customers: 6
+      customers: 5
       maxOrderSize: 1
       normalPatience: 60
-      note: Shokupan y tutorial
+      note: "Shokupan; la panader\xEDa ya es tuya (el tutorial va antes, con la abuela)"
       popup: 
     - day: 2
       customers: 8
