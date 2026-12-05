@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Compila el núcleo del juego (Assets/ShokuPan/Scripts/Core) y sus pruebas fuera de Unity,
+    para iterar en segundos. Usa el SDK de .NET que trae el editor de Unity; ver run.ps1.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UseAppHost>false</UseAppHost>
+    <AssemblyName>CoreRunner</AssemblyName>
+    <RootNamespace>ShokuPan.Tools</RootNamespace>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\Assets\ShokuPan\Scripts\Core\**\*.cs" LinkBase="Core" />
+    <Compile Include="..\..\Assets\ShokuPan\Tests\EditMode\**\*.cs" LinkBase="Tests" />
+  </ItemGroup>
+
+</Project>

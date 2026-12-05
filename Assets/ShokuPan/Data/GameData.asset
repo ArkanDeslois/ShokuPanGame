@@ -1,0 +1,415 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f4d7bbcc8ad8e24e9d0390e5e699087, type: 3}
+  m_Name: GameData
+  m_EditorClassIdentifier: ShokuPan.Game::ShokuPan.Game.GameDataAsset
+  config:
+    rules:
+      prepSeconds: 30
+      openSeconds: 120
+      arrivalWindowFraction: 0.8
+      firstArrivalDelay: 2
+      arrivalJitter: 0.25
+      closeRegisterSeconds: 1.5
+      cleanupGraceSeconds: 2.5
+      readyWindowSeconds: 10
+      spoilSeconds: 5
+      readyHoldSeconds: 0.25
+      activationDwellSeconds: 0.15
+      trashDwellSeconds: 0.35
+      playerSpeed: 5
+      inputDeadZone: 0.15
+      inputFullSpeedAt: 0.6
+      doughIngredientId: masa
+      breadsPerDough: 6
+      startingTrays: 1
+      vitrinaCapacity: 12
+      maxQueue: 4
+      maxLostCustomers: 5
+      vipPatience: 30
+      vipPayMultiplier: 2
+      vipFirstDay: 4
+      vipChance: 0.2
+      extraItemChance: 0.4
+      newRecipeWeights:
+      - 0.25
+      - 0.6
+      tutorialDays: 1
+      firstOrderOfNoveltyWaits: 1
+      startingCoins: 0
+      startingDoughs: 2
+      tipCoins: 1
+      tipPatienceFraction: 0.5
+      lostCustomerPenalty: 1
+      threeStarMaxLost: 0
+      twoStarMaxLost: 2
+      threeStarBonus: 3
+      debtLimit: 10
+      urgentPriceMultiplier: 2
+      upgradesPerDay: 1
+      failsBeforeRelief: 2
+      reliefCustomers: 2
+    ingredients:
+    - id: masa
+      name: Masa (ingredientes)
+      cost: 2
+      colorHex: '#EAD7B0'
+    - id: huevo
+      name: Huevo
+      cost: 2
+      colorHex: '#FFD95A'
+    - id: canela
+      name: Canela y crema
+      cost: 1
+      colorHex: '#B5651D'
+    - id: anko
+      name: Anko (frijol dulce)
+      cost: 1
+      colorHex: '#7A3B46'
+    - id: mozzarella
+      name: Mozzarella
+      cost: 2
+      colorHex: '#FFF1C9'
+    - id: matcha
+      name: Matcha
+      cost: 1
+      colorHex: '#8DB255'
+    - id: chorizo
+      name: Chorizo
+      cost: 2
+      colorHex: '#C0392B'
+    - id: chuleta
+      name: Chuleta
+      cost: 2
+      colorHex: '#D9A066'
+    - id: chorizo_tableno
+      name: "Chorizo table\xF1o"
+      cost: 6
+      colorHex: '#8E2B1F'
+    - id: crema_fruta
+      name: Crema y fruta
+      cost: 2
+      colorHex: '#FF8FA3'
+    recipes:
+    - id: shokupan
+      name: Shokupan
+      origin: "Men\xFA ShokuPan ($0.90)"
+      unlockDay: 1
+      price: 1
+      fillingId: 
+      cookStation: 3
+      colorHex: '#F2C078'
+      enabled: 1
+    - id: tamago
+      name: Tamago sando
+      origin: Tradicional
+      unlockDay: 3
+      price: 4
+      fillingId: huevo
+      cookStation: 3
+      colorHex: '#FFE066'
+      enabled: 1
+    - id: canela
+      name: Shokupan Canela
+      origin: "Men\xFA ShokuPan ($2.50)"
+      unlockDay: 5
+      price: 3
+      fillingId: canela
+      cookStation: 3
+      colorHex: '#C9773A'
+      enabled: 1
+    - id: anko
+      name: Shokupan de anko
+      origin: Tradicional
+      unlockDay: 7
+      price: 3
+      fillingId: anko
+      cookStation: 3
+      colorHex: '#9A5068'
+      enabled: 1
+    - id: queso
+      name: Shokupan Queso
+      origin: "Men\xFA ShokuPan ($1.75)"
+      unlockDay: 9
+      price: 2
+      fillingId: mozzarella
+      cookStation: 3
+      colorHex: '#FFF3B0'
+      enabled: 1
+    - id: matcha
+      name: Shokupan matcha
+      origin: Tradicional
+      unlockDay: 11
+      price: 2
+      fillingId: matcha
+      cookStation: 3
+      colorHex: '#9CCC65'
+      enabled: 0
+    - id: shoripan
+      name: "Shorip\xE1n"
+      origin: "Men\xFA ShokuPan ($2.25)"
+      unlockDay: 13
+      price: 3
+      fillingId: chorizo
+      cookStation: 4
+      colorHex: '#D9534F'
+      enabled: 0
+    - id: katsu
+      name: Katsu sando
+      origin: Tradicional
+      unlockDay: 15
+      price: 5
+      fillingId: chuleta
+      cookStation: 4
+      colorHex: '#D9A066'
+      enabled: 0
+    - id: tableno
+      name: "Shorip\xE1n Table\xF1o"
+      origin: "Men\xFA ShokuPan ($3.75)"
+      unlockDay: 17
+      price: 4
+      fillingId: chorizo_tableno
+      cookStation: 4
+      colorHex: '#A93226'
+      enabled: 0
+    - id: fruit
+      name: Fruit sando
+      origin: Tradicional
+      unlockDay: 19
+      price: 5
+      fillingId: crema_fruta
+      cookStation: 3
+      colorHex: '#FF8FA3'
+      enabled: 0
+    - id: familiar
+      name: Shokupan familiar de 450 g
+      origin: "Men\xFA ShokuPan ($4.50)"
+      unlockDay: 21
+      price: 5
+      fillingId: 
+      cookStation: 3
+      colorHex: '#E0A458'
+      enabled: 0
+    stations:
+    - type: 0
+      name: Mesa de amasado
+      kind: 0
+      seconds: 5
+      spoils: 0
+    - type: 1
+      name: Fermentadora
+      kind: 1
+      seconds: 10
+      spoils: 1
+    - type: 2
+      name: Mesa de moldeado
+      kind: 0
+      seconds: 3
+      spoils: 0
+    - type: 3
+      name: Horno
+      kind: 1
+      seconds: 10
+      spoils: 1
+    - type: 4
+      name: Plancha
+      kind: 1
+      seconds: 5
+      spoils: 1
+    - type: 5
+      name: Vitrina
+      kind: 2
+      seconds: 0
+      spoils: 0
+    - type: 6
+      name: Fregadero
+      kind: 0
+      seconds: 3
+      spoils: 0
+    - type: 7
+      name: Mostrador y caja
+      kind: 0
+      seconds: 1
+      spoils: 0
+    - type: 8
+      name: "Tel\xE9fono del proveedor"
+      kind: 0
+      seconds: 3
+      spoils: 0
+    - type: 9
+      name: Basura
+      kind: 2
+      seconds: 0
+      spoils: 0
+    upgrades:
+    - id: segunda_bandeja
+      name: Segunda bandeja
+      cost: 5
+      description: Dos tandas antes de tener que fregar
+      effect: 0
+      value: 1
+      requires: 
+      enabled: 1
+    - id: vitrina_grande
+      name: Vitrina grande
+      cost: 10
+      description: Guarda 18 panes listos en vez de 12
+      effect: 1
+      value: 18
+      requires: 
+      enabled: 1
+    - id: amasadora
+      name: Amasadora
+      cost: 10
+      description: El amasado pasa a ser pasivo
+      effect: 2
+      value: 1
+      requires: 
+      enabled: 1
+    - id: tercera_bandeja
+      name: Tercera bandeja
+      cost: 15
+      description: Tres tandas antes de tener que fregar
+      effect: 0
+      value: 1
+      requires: segunda_bandeja
+      enabled: 1
+    - id: fermentadora_doble
+      name: Fermentadora doble
+      cost: 15
+      description: Dos masas fermentando a la vez
+      effect: 3
+      value: 1
+      requires: 
+      enabled: 1
+    - id: segundo_horno
+      name: Segundo horno
+      cost: 20
+      description: Dos bandejas horneando a la vez
+      effect: 4
+      value: 1
+      requires: 
+      enabled: 1
+    - id: plancha_doble
+      name: Plancha doble
+      cost: 20
+      description: Dos productos en la plancha a la vez
+      effect: 5
+      value: 1
+      requires: 
+      enabled: 0
+    - id: robot_lavaplatos
+      name: Robot lavaplatos
+      cost: 25
+      description: Friega las bandejas solo
+      effect: 6
+      value: 1
+      requires: 
+      enabled: 1
+    - id: banca_espera
+      name: Banca de espera
+      cost: 30
+      description: "Todos los clientes esperan 10 s m\xE1s"
+      effect: 7
+      value: 10
+      requires: 
+      enabled: 1
+    skills:
+    - id: pies_ligeros
+      name: Pies ligeros
+      starCost: 3
+      description: "Caminas 15 % m\xE1s r\xE1pido"
+      effect: 0
+      value: 15
+      enabled: 1
+    - id: buen_ojo
+      name: Buen ojo
+      starCost: 3
+      description: "La ventana verde dura 5 s m\xE1s"
+      effect: 1
+      value: 5
+      enabled: 1
+    - id: manos_grandes
+      name: Manos grandes
+      starCost: 5
+      description: Cargas dos cosas a la vez
+      effect: 2
+      value: 2
+      enabled: 0
+    - id: sonrisa
+      name: Sonrisa
+      starCost: 5
+      description: Las propinas valen 2 monedas
+      effect: 3
+      value: 2
+      enabled: 1
+    days:
+    - day: 1
+      customers: 6
+      maxOrderSize: 1
+      normalPatience: 60
+      note: Shokupan y tutorial
+      popup: 
+    - day: 2
+      customers: 8
+      maxOrderSize: 1
+      normalPatience: 60
+      note: Primera mejora disponible
+      popup: 
+    - day: 3
+      customers: 9
+      maxOrderSize: 1
+      normalPatience: 60
+      note: Tamago sando
+      popup: 
+    - day: 4
+      customers: 10
+      maxOrderSize: 1
+      normalPatience: 60
+      note: Cliente VIP
+      popup: 
+    - day: 5
+      customers: 10
+      maxOrderSize: 2
+      normalPatience: 60
+      note: Shokupan Canela
+      popup: "Desde hoy un cliente puede pedir hasta 2 art\xEDculos."
+    - day: 6
+      customers: 11
+      maxOrderSize: 2
+      normalPatience: 45
+      note: Paciencia normal baja a 45 s
+      popup: Los clientes normales ahora esperan 45 s.
+    - day: 7
+      customers: 12
+      maxOrderSize: 2
+      normalPatience: 45
+      note: Shokupan de anko
+      popup: 
+    - day: 8
+      customers: 12
+      maxOrderSize: 2
+      normalPatience: 45
+      note: "Sin novedad, d\xEDa para consolidar"
+      popup: 
+    - day: 9
+      customers: 13
+      maxOrderSize: 2
+      normalPatience: 45
+      note: Shokupan Queso
+      popup: 
+    - day: 10
+      customers: 14
+      maxOrderSize: 3
+      normalPatience: 45
+      note: Pedidos de 3
+      popup: "Desde hoy un cliente puede pedir hasta 3 art\xEDculos."

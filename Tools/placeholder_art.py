@@ -1,0 +1,603 @@
+"""Genera el arte provisional de ShokuPan (semana 1 del GDD: "arte provisional").
+
+Cada sprite se dibuja por código con la paleta de la marca (naranja, dorado, crema, madera clara)
+y se guarda en Assets/ShokuPan/Art/Placeholder. Para reemplazar un sprite por arte final basta
+con sobrescribir el PNG con el mismo nombre y tamaño: la escena lo toma solo.
+
+Uso:
+    python Tools/placeholder_art.py                 genera los PNG
+    python Tools/placeholder_art.py --preview x.png  además arma una vista previa de la pantalla
+"""
+import math
+import os
+import sys
+
+from PIL import Image, ImageDraw
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+OUT = os.path.join(ROOT, "Assets", "ShokuPan", "Art", "Placeholder")
+
+
+def rgba(hex_color, alpha=255):
+    h = hex_color.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), alpha)
+
+
+CLEAR = (0, 0, 0, 0)
+INK = rgba("#3B2416")          # contorno
+CREAM = rgba("#FFF4DC")
+WALL = rgba("#F6E7C8")
+WALL_LINE = rgba("#EAD6AE")
+WOOD = rgba("#E3B778")
+WOOD_HI = rgba("#F0CC95")
+WOOD_MID = rgba("#C98F4E")
+WOOD_DARK = rgba("#8A5A2B")
+ORANGE = rgba("#F28C28")
+GOLD = rgba("#F2B544")
+GOLD_HI = rgba("#FFE08A")
+STEEL = rgba("#C3CCD6")
+STEEL_HI = rgba("#E6ECF2")
+STEEL_DARK = rgba("#7C8894")
+OVEN = rgba("#4A4A55")
+OVEN_DARK = rgba("#2E2E36")
+RED = rgba("#D9534F")
+GREEN = rgba("#6DBE6D")
+WATER = rgba("#7CC4E8")
+SKIN = rgba("#F2C9A0")
+WHITE = rgba("#FFFFFF")
+SHADE = rgba("#D5D5DA")
+SHADE_DARK = rgba("#A9A9B2")
+NAVY = rgba("#2F3E63")
+STONE = rgba("#D9CBB3")
+STONE_LINE = rgba("#C4B397")
+
+
+def canvas(w, h, fill=CLEAR):
+    img = Image.new("RGBA", (w, h), fill)
+    return img, ImageDraw.Draw(img)
+
+
+def box(d, x, y, w, h, fill, outline=None):
+    d.rectangle([x, y, x + w - 1, y + h - 1], fill=fill, outline=outline)
+
+
+def outline(img, color=INK):
+    """Contorno de 1 px alrededor de todo lo opaco (el dibujo debe dejar 1 px de margen)."""
+    src = img.load()
+    w, h = img.size
+    result = img.copy()
+    dst = result.load()
+    for y in range(h):
+        for x in range(w):
+            if src[x, y][3] != 0:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < w and 0 <= ny < h and src[nx, ny][3] != 0:
+                    dst[x, y] = color
+                    break
+    return result
+
+
+def save(img, folder, name):
+    path = os.path.join(OUT, folder)
+    os.makedirs(path, exist_ok=True)
+    img.save(os.path.join(path, name + ".png"))
+    return img
+
+
+# ---------------------------------------------------------------------------
+# Pisos y paredes (tiles de 16 px)
+# ---------------------------------------------------------------------------
+
+def floor():
+    img, d = canvas(16, 16, WOOD)
+    d.line([0, 7, 15, 7], fill=WOOD_MID)
+    d.line([0, 15, 15, 15], fill=WOOD_MID)
+    d.line([5, 0, 5, 6], fill=WOOD_MID)
+    d.line([12, 8, 12, 14], fill=WOOD_MID)
+    d.point([(2, 2), (9, 4), (3, 11), (14, 10), (8, 1)], fill=WOOD_HI)
+    return img
+
+
+def wall():
+    img, d = canvas(16, 16, WALL)
+    d.line([7, 0, 7, 15], fill=WALL_LINE)
+    d.point([(3, 4), (12, 9), (10, 2)], fill=WALL_LINE)
+    return img
+
+
+def street():
+    img, d = canvas(16, 16, STONE)
+    d.line([0, 0, 15, 0], fill=STONE_LINE)
+    d.line([0, 0, 0, 15], fill=STONE_LINE)
+    d.point([(5, 6), (11, 11), (9, 3)], fill=STONE_LINE)
+    return img
+
+
+# ---------------------------------------------------------------------------
+# Estaciones (el tamaño coincide con el cuerpo definido en KitchenLayout)
+# ---------------------------------------------------------------------------
+
+def table(w, h):
+    """Mesa de madera vista desde arriba con su frente abajo."""
+    img, d = canvas(w, h)
+    box(d, 0, 0, w, h - 8, WOOD, INK)
+    box(d, 1, 1, w - 2, 1, WOOD_HI)
+    box(d, 0, h - 9, w, 9, WOOD_MID, INK)
+    box(d, 2, h - 6, w - 4, 1, WOOD_DARK)
+    return img, d
+
+
+def st_kneading():
+    img, d = table(30, 28)
+    d.ellipse([6, 4, 20, 14], fill=WHITE)            # harina
+    d.ellipse([9, 6, 17, 12], fill=CREAM, outline=rgba("#E2CFA6"))
+    d.line([21, 5, 27, 11], fill=WOOD_DARK, width=2)  # rodillo
+    d.point([(21, 4), (27, 12)], fill=INK)
+    return img
+
+
+def st_shaping():
+    img, d = table(16, 28)
+    box(d, 3, 9, 10, 8, STEEL, STEEL_DARK)           # lugar de la bandeja
+    box(d, 4, 10, 8, 1, STEEL_HI)
+    box(d, 3, 2, 10, 6, WOOD_DARK, INK)              # letrero de la receta
+    return img
+
+
+def st_fermenter():
+    img, d = canvas(24, 32)
+    box(d, 0, 0, 24, 30, STEEL, INK)
+    box(d, 1, 1, 22, 2, STEEL_HI)
+    box(d, 3, 5, 18, 20, rgba("#5B3A22"), INK)       # puerta de vidrio
+    box(d, 4, 6, 16, 18, rgba("#F6C56A"))
+    box(d, 4, 14, 16, 1, rgba("#C98F4E"))            # rejilla
+    box(d, 5, 7, 3, 1, rgba("#FFE9B8"))
+    box(d, 21, 12, 1, 6, STEEL_DARK)                 # manija
+    box(d, 2, 30, 4, 2, INK)
+    box(d, 18, 30, 4, 2, INK)
+    return img
+
+
+def st_oven():
+    img, d = canvas(24, 32)
+    box(d, 0, 0, 24, 30, OVEN, INK)
+    box(d, 1, 1, 22, 2, rgba("#6A6A78"))
+    box(d, 3, 6, 18, 14, OVEN_DARK, INK)             # ventana
+    box(d, 4, 7, 16, 12, rgba("#E8742A"))
+    box(d, 4, 15, 16, 4, rgba("#F9B24A"))
+    box(d, 5, 8, 4, 1, rgba("#FFD9A0"))
+    box(d, 3, 22, 18, 2, STEEL_DARK)                 # manija
+    d.point([(5, 26), (8, 26), (11, 26)], fill=GOLD)  # perillas
+    box(d, 2, 30, 4, 2, INK)
+    box(d, 18, 30, 4, 2, INK)
+    return img
+
+
+def st_sink():
+    img, d = canvas(24, 32)
+    box(d, 0, 0, 24, 30, STEEL, INK)
+    box(d, 1, 1, 22, 2, STEEL_HI)
+    box(d, 3, 6, 18, 16, STEEL_DARK, INK)            # tarja
+    box(d, 4, 7, 16, 14, WATER)
+    box(d, 5, 8, 5, 1, WHITE)
+    d.ellipse([12, 13, 16, 17], fill=WHITE)          # espuma
+    box(d, 10, 2, 4, 5, STEEL_HI, INK)               # grifo
+    box(d, 2, 30, 4, 2, INK)
+    box(d, 18, 30, 4, 2, INK)
+    return img
+
+
+def st_phone():
+    img, d = canvas(24, 22)
+    box(d, 0, 0, 24, 20, WOOD_MID, INK)              # repisa
+    box(d, 1, 1, 22, 1, WOOD)
+    box(d, 5, 4, 14, 12, RED, INK)                   # teléfono
+    box(d, 7, 6, 10, 4, rgba("#F3E6C4"))
+    d.point([(8, 12), (11, 12), (14, 12), (8, 14), (11, 14), (14, 14)], fill=INK)
+    box(d, 3, 3, 3, 14, rgba("#A93A37"), INK)        # auricular
+    box(d, 2, 20, 4, 2, INK)
+    box(d, 18, 20, 4, 2, INK)
+    return img
+
+
+def st_trash():
+    img, d = canvas(24, 22)
+    box(d, 4, 4, 16, 17, rgba("#7E9A82"), INK)
+    box(d, 2, 1, 20, 4, rgba("#9DB7A0"), INK)        # tapa
+    box(d, 10, 0, 4, 2, INK)
+    d.line([8, 8, 8, 17], fill=rgba("#5E7A63"))
+    d.line([12, 8, 12, 17], fill=rgba("#5E7A63"))
+    d.line([16, 8, 16, 17], fill=rgba("#5E7A63"))
+    return img
+
+
+def st_vitrina():
+    img, d = canvas(72, 18)
+    box(d, 0, 0, 72, 18, WOOD_MID, INK)
+    box(d, 2, 2, 68, 14, rgba("#FDF6E3"), WOOD_DARK)  # repisa donde van los panes
+    box(d, 3, 9, 66, 1, rgba("#E8D8B4"))
+    box(d, 3, 3, 66, 1, rgba("#DFF2FA"))             # reflejo del vidrio
+    return img
+
+
+def st_counter():
+    img, d = canvas(42, 18)
+    box(d, 0, 0, 42, 18, WOOD, INK)
+    box(d, 1, 1, 40, 1, WOOD_HI)
+    box(d, 1, 13, 40, 4, WOOD_MID)
+    box(d, 3, 4, 12, 7, CREAM, WOOD_DARK)            # charola de entrega
+    box(d, 24, 2, 15, 11, rgba("#8D97A3"), INK)      # caja registradora
+    box(d, 26, 4, 11, 3, rgba("#BFE3C0"))
+    d.point([(27, 9), (30, 9), (33, 9), (36, 9)], fill=GOLD)
+    box(d, 24, 12, 15, 2, rgba("#5F6873"))
+    return img
+
+
+# ---------------------------------------------------------------------------
+# Personajes (16 × 32, pies abajo al centro)
+# ---------------------------------------------------------------------------
+
+def baker():
+    img, d = canvas(16, 32)
+    d.ellipse([4, 1, 11, 7], fill=WHITE)             # gorro
+    box(d, 5, 6, 6, 3, WHITE)
+    box(d, 5, 8, 6, 1, SHADE)
+    box(d, 5, 9, 6, 6, SKIN)                         # cara
+    d.point([(6, 11), (9, 11)], fill=INK)
+    box(d, 7, 13, 2, 1, rgba("#C98A6B"))
+    box(d, 3, 15, 10, 10, WHITE)                     # chaqueta
+    box(d, 2, 16, 1, 6, WHITE)
+    box(d, 13, 16, 1, 6, WHITE)
+    d.point([(2, 22), (13, 22)], fill=SKIN)
+    box(d, 5, 17, 6, 9, ORANGE)                      # delantal
+    box(d, 6, 15, 4, 2, ORANGE)
+    box(d, 5, 26, 2, 4, rgba("#4B4F63"))             # piernas
+    box(d, 9, 26, 2, 4, rgba("#4B4F63"))
+    box(d, 4, 30, 3, 1, INK)
+    box(d, 9, 30, 3, 1, INK)
+    return outline(img)
+
+
+def customer():
+    """En tonos claros para teñirlo con un color distinto por cliente."""
+    img, d = canvas(16, 32)
+    d.ellipse([4, 4, 11, 10], fill=rgba("#6B5548"))   # pelo
+    box(d, 5, 8, 6, 6, SKIN)
+    d.point([(6, 10), (9, 10)], fill=INK)
+    box(d, 3, 14, 10, 11, WHITE)                     # ropa
+    box(d, 2, 15, 1, 7, WHITE)
+    box(d, 13, 15, 1, 7, WHITE)
+    box(d, 5, 16, 6, 1, SHADE)
+    d.point([(2, 22), (13, 22)], fill=SKIN)
+    box(d, 5, 25, 2, 5, SHADE_DARK)
+    box(d, 9, 25, 2, 5, SHADE_DARK)
+    box(d, 4, 30, 3, 1, INK)
+    box(d, 9, 30, 3, 1, INK)
+    return outline(img)
+
+
+def crown():
+    img, d = canvas(12, 9)
+    box(d, 2, 4, 8, 3, GOLD)
+    d.point([(2, 3), (2, 2), (5, 3), (6, 3), (5, 2), (6, 2), (5, 1), (9, 3), (9, 2)], fill=GOLD)
+    d.point([(3, 5), (8, 5)], fill=RED)
+    d.point([(5, 5), (6, 5)], fill=GOLD_HI)
+    return outline(img)
+
+
+# ---------------------------------------------------------------------------
+# Objetos
+# ---------------------------------------------------------------------------
+
+def dough():
+    img, d = canvas(12, 10)
+    d.ellipse([1, 2, 10, 8], fill=rgba("#F3E2C0"))
+    d.ellipse([3, 3, 6, 5], fill=rgba("#FFF6E0"))
+    return outline(img)
+
+
+def dough_fermented():
+    img, d = canvas(14, 12)
+    d.ellipse([1, 1, 12, 10], fill=rgba("#F7E8C6"))
+    d.ellipse([3, 2, 7, 5], fill=rgba("#FFFAEA"))
+    d.point([(9, 7), (5, 8)], fill=rgba("#E0CDA0"))
+    return outline(img)
+
+
+def dough_spoiled():
+    img, d = canvas(14, 12)
+    d.ellipse([1, 2, 12, 10], fill=rgba("#A9AE8A"))
+    d.point([(4, 5), (8, 7), (9, 4), (6, 8)], fill=rgba("#6E7354"))
+    return outline(img)
+
+
+def tray():
+    img, d = canvas(18, 12)
+    box(d, 1, 2, 16, 8, STEEL)
+    box(d, 2, 3, 14, 6, STEEL_DARK)
+    box(d, 2, 3, 14, 1, STEEL_HI)
+    return outline(img)
+
+
+def tray_buns():
+    """Seis bollos en blanco y gris para teñirlos según receta y cocción; va encima de 'tray'."""
+    img, d = canvas(18, 12)
+    for row in range(2):
+        for col in range(3):
+            x = 3 + col * 4
+            y = 3 + row * 3
+            box(d, x, y, 3, 2, WHITE)
+            d.point([(x + 2, y + 1)], fill=SHADE)
+    return img
+
+
+def bread():
+    """Bollo con la espiral del logo, en blanco y gris para teñirlo con el color de la receta."""
+    img, d = canvas(10, 10)
+    d.ellipse([1, 1, 8, 8], fill=WHITE)
+    d.arc([2, 2, 7, 7], 200, 60, fill=SHADE_DARK)
+    d.point([(4, 4), (5, 5)], fill=SHADE_DARK)
+    d.point([(3, 3)], fill=WHITE)
+    d.arc([1, 1, 8, 8], 20, 150, fill=SHADE)
+    return outline(img)
+
+
+def bag():
+    img, d = canvas(12, 13)
+    box(d, 2, 3, 8, 9, rgba("#D9A066"))
+    box(d, 2, 3, 8, 2, rgba("#C08A52"))
+    d.line([4, 1, 4, 3], fill=rgba("#8A5A2B"))
+    d.line([7, 1, 7, 3], fill=rgba("#8A5A2B"))
+    d.line([4, 1, 7, 1], fill=rgba("#8A5A2B"))
+    d.ellipse([4, 6, 7, 9], outline=ORANGE)
+    return outline(img)
+
+
+def smoke():
+    img, d = canvas(14, 14)
+    d.ellipse([1, 6, 7, 12], fill=rgba("#6B6B6B", 200))
+    d.ellipse([5, 2, 12, 9], fill=rgba("#8A8A8A", 200))
+    d.ellipse([3, 4, 8, 9], fill=rgba("#A0A0A0", 180))
+    return img
+
+
+def arrow():
+    img, d = canvas(14, 16)
+    box(d, 5, 1, 4, 8, WHITE)
+    d.polygon([(2, 8), (11, 8), (7, 13), (6, 13)], fill=WHITE)
+    return outline(img)
+
+
+def lamp():
+    img, d = canvas(12, 12)
+    d.line([6, 0, 6, 3], fill=INK)
+    d.polygon([(2, 8), (9, 8), (7, 3), (4, 3)], fill=ORANGE)
+    box(d, 4, 9, 4, 2, rgba("#FFE9A8"))
+    return outline(img)
+
+
+def sack():
+    """Saco de ingrediente en blanco para teñirlo con el color del ingrediente."""
+    img, d = canvas(11, 12)
+    d.ellipse([1, 3, 9, 10], fill=WHITE)
+    box(d, 3, 1, 5, 3, WHITE)
+    box(d, 3, 3, 5, 1, SHADE_DARK)
+    d.point([(3, 7), (6, 8)], fill=SHADE)
+    return outline(img)
+
+
+def coin():
+    img, d = canvas(10, 10)
+    d.ellipse([1, 1, 8, 8], fill=GOLD)
+    d.ellipse([3, 3, 6, 6], outline=rgba("#C98A1E"))
+    d.point([(3, 2), (2, 3)], fill=GOLD_HI)
+    return outline(img)
+
+
+def star(fill):
+    img, d = canvas(11, 11)
+    points = []
+    for i in range(10):
+        radius = 4.6 if i % 2 == 0 else 2.0
+        angle = -math.pi / 2 + i * math.pi / 5
+        points.append((5 + radius * math.cos(angle), 5.3 + radius * math.sin(angle)))
+    d.polygon(points, fill=fill)
+    return outline(img)
+
+
+def face(fill, angry):
+    img, d = canvas(11, 11)
+    d.ellipse([1, 1, 9, 9], fill=fill)
+    if angry:
+        d.line([3, 3, 4, 4], fill=INK)
+        d.line([7, 3, 6, 4], fill=INK)
+        d.line([3, 7, 7, 7], fill=INK)
+    else:
+        d.point([(3, 4), (7, 4)], fill=INK)
+        d.line([4, 7, 6, 7], fill=INK)
+    return outline(img)
+
+
+def tray_icon(dirty):
+    img, d = canvas(12, 9)
+    box(d, 1, 2, 10, 5, STEEL)
+    box(d, 2, 3, 8, 3, STEEL_DARK)
+    if dirty:
+        d.point([(3, 4), (6, 3), (8, 5), (5, 5)], fill=rgba("#6E5A3A"))
+    else:
+        box(d, 2, 3, 8, 1, STEEL_HI)
+    return outline(img)
+
+
+KATAKANA = {
+    "shi": ["X......", ".X....X", ".....X.", "X...X..", ".X.X...", "..X....", "XX....."],
+    "yo":  [".......", ".......", ".XXXX..", "....X..", "..XXX..", "....X..", ".XXXX.."],
+    "ku":  ["..X....", "..XXXX.", ".X...X.", "X...X..", "...X...", "..X....", ".X....."],
+    "pa":  [".....XX", ".X...XX", ".X.X...", ".X..X..", "X...X..", "X....X.", "X....X."],
+    "n":   ["X......", ".X....X", ".....X.", "....X..", "...X...", "..X....", "XX....."],
+}
+
+
+def sign():
+    """Letrero de madera con ショクパン en katakana."""
+    img, d = canvas(52, 13)
+    box(d, 0, 0, 52, 13, WOOD_MID, INK)
+    box(d, 1, 1, 50, 1, WOOD)
+    x = 5
+    for key in ("shi", "yo", "ku", "pa", "n"):
+        for row, line in enumerate(KATAKANA[key]):
+            for col, ch in enumerate(line):
+                if ch == "X":
+                    d.point([(x + col, 3 + row)], fill=CREAM)
+        x += 9
+    return img
+
+
+def noren():
+    """Cortina noren de la entrada, con la espiral del logo."""
+    img, d = canvas(64, 16)
+    box(d, 0, 0, 64, 3, WOOD_DARK, INK)
+    for i in range(4):
+        x = 1 + i * 16
+        box(d, x, 3, 14, 12, NAVY)
+        box(d, x, 14, 14, 1, rgba("#243150"))
+        d.ellipse([x + 3, 5, x + 10, 12], outline=CREAM)
+        d.point([(x + 6, 8), (x + 7, 9)], fill=CREAM)
+    return img
+
+
+# ---------------------------------------------------------------------------
+# Interfaz (bordes suaves, fuera del estilo pixel, como pide el GDD para los anillos)
+# ---------------------------------------------------------------------------
+
+def smooth(size, draw, scale=8):
+    big = Image.new("L", (size * scale, size * scale), 0)
+    draw(ImageDraw.Draw(big), scale)
+    mask = big.resize((size, size), Image.LANCZOS)
+    img = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    img.putalpha(mask)
+    return img
+
+
+def ring(outer, inner, size=64):
+    def draw(d, s):
+        c = size * s / 2
+        d.ellipse([c - outer * s, c - outer * s, c + outer * s, c + outer * s], fill=255)
+        d.ellipse([c - inner * s, c - inner * s, c + inner * s, c + inner * s], fill=0)
+    return smooth(size, draw)
+
+
+def circle(size=64):
+    def draw(d, s):
+        d.ellipse([1 * s, 1 * s, (size - 1) * s, (size - 1) * s], fill=255)
+    return smooth(size, draw)
+
+
+def rounded(size, radius):
+    def draw(d, s):
+        d.rounded_rectangle([0, 0, size * s - 1, size * s - 1], radius=radius * s, fill=255)
+    return smooth(size, draw)
+
+
+def white():
+    return Image.new("RGBA", (4, 4), (255, 255, 255, 255))
+
+
+# ---------------------------------------------------------------------------
+
+PIXEL = {
+    "floor": floor, "wall": wall, "street": street,
+    "st_kneading": st_kneading, "st_shaping": st_shaping, "st_fermenter": st_fermenter,
+    "st_oven": st_oven, "st_sink": st_sink, "st_phone": st_phone, "st_trash": st_trash,
+    "st_vitrina": st_vitrina, "st_counter": st_counter,
+    "baker": baker, "customer": customer, "crown": crown,
+    "dough": dough, "dough_fermented": dough_fermented, "dough_spoiled": dough_spoiled,
+    "tray": tray, "tray_buns": tray_buns, "bread": bread, "bag": bag,
+    "smoke": smoke, "arrow": arrow, "lamp": lamp, "sack": sack, "coin": coin,
+    "star": lambda: star(GOLD), "star_off": lambda: star(rgba("#8E8778")),
+    "face_lost": lambda: face(RED, True), "face_empty": lambda: face(rgba("#CFC6B4"), False),
+    "tray_clean": lambda: tray_icon(False), "tray_dirty": lambda: tray_icon(True),
+    "sign": sign, "noren": noren,
+}
+
+UI = {
+    "ring": lambda: ring(29, 21),
+    "ring_back": lambda: ring(31, 19),
+    "circle": circle,
+    "panel": lambda: rounded(32, 9),
+    "bubble": lambda: rounded(24, 7),
+    "white": white,
+}
+
+
+def generate():
+    sprites = {}
+    for name, make in PIXEL.items():
+        sprites[name] = save(make(), "Pixel", name)
+    for name, make in UI.items():
+        sprites[name] = save(make(), "UI", name)
+    print("sprites:", len(sprites), "->", OUT)
+    return sprites
+
+
+def tint(img, hex_color):
+    r, g, b, _ = rgba(hex_color)
+    tinted = img.copy()
+    px = tinted.load()
+    for y in range(img.size[1]):
+        for x in range(img.size[0]):
+            pr, pg, pb, pa = px[x, y]
+            px[x, y] = (pr * r // 255, pg * g // 255, pb * b // 255, pa)
+    return tinted
+
+
+def preview(sprites, path, scale=3):
+    """Vista previa de la pantalla base de 180 × 320 con la distribución de KitchenLayout."""
+    screen = Image.new("RGBA", (180, 320), rgba("#2B1A10"))
+
+    def tile(name, x0, y0, x1, y1):
+        t = sprites[name]
+        for y in range(y0, y1, 16):
+            for x in range(x0, x1, 16):
+                screen.alpha_composite(t.crop((0, 0, min(16, x1 - x), min(16, y1 - y))), (x, y))
+
+    def put(name, x, y, color=None):
+        img = sprites[name] if color is None else tint(sprites[name], color)
+        screen.alpha_composite(img, (int(x), int(y)))
+
+    tile("wall", 0, 0, 180, 74)
+    tile("floor", 0, 74, 180, 244)
+    tile("street", 0, 244, 180, 320)
+
+    put("sign", 64, 26)
+    put("st_kneading", 30, 46)
+    for i in range(5):
+        put("st_shaping", 62 + 16 * i, 46)
+    put("st_fermenter", 6, 98)
+    put("st_sink", 6, 138)
+    put("st_phone", 6, 180)
+    put("st_oven", 150, 98)
+    put("st_trash", 150, 146)
+    put("st_vitrina", 30, 226)
+    put("st_counter", 108, 226)
+    put("noren", 58, 304)
+
+    for i, color in enumerate(["#F2C078", "#F2C078", "#FFE066", "#C9773A", "#F2C078", "#FFE066"]):
+        put("bread", 34 + (i % 8) * 8, 228 + (i // 8) * 7, color)
+
+    put("baker", 90 - 8, 150 - 31)
+    for i, (x, color) in enumerate([(39, "#BFE3FF"), (73, "#FFD0D0"), (107, "#D8F5C8"), (141, "#F5E1FF")]):
+        put("customer", x - 8, 300 - 31, color)
+    put("crown", 107 - 6, 300 - 39)
+
+    big = screen.resize((180 * scale, 320 * scale), Image.NEAREST)
+    big.save(path)
+    print("vista previa:", path)
+
+
+if __name__ == "__main__":
+    made = generate()
+    if "--preview" in sys.argv:
+        preview(made, sys.argv[sys.argv.index("--preview") + 1])

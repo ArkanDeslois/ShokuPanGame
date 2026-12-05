@@ -1,0 +1,299 @@
+using System.Collections.Generic;
+using ShokuPan.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+#endif
+
+namespace ShokuPan.Game
+{
+    /// <summary>
+    /// Une todo: carga los datos y el guardado, crea la simulación, le pasa el joystick en cada frame
+    /// y avisa a las vistas. Las reglas están en ShokuPan.Core.GameSim.
+    /// </summary>
+    public class GameController : MonoBehaviour
+    {
+        [Header("Datos")]
+        public GameDataAsset data;
+        public ArtLibrary art;
+
+        [Header("Escena")]
+        public KitchenLayoutSource layout;
+        public KitchenView kitchen;
+        public HudView hud;
+        public JoystickView joystick;
+        public PopupView popup;
+        public ClosingMenuView closingMenu;
+        public PhaseLighting lighting;
+        public Sfx sfx;
+
+        [Header("Pruebas")]
+        [Tooltip("El bot juega solo: modo demo y pruebas automáticas.")]
+        public bool botPlays;
+        [Tooltip("Segundos que tarda el bot en reaccionar a cada cambio (0 = experto).")]
+        public float botReactionDelay = 0.3f;
+        [Tooltip("Segundos que el bot deja ver cada menú antes de seguir.")]
+        public float botMenuSeconds = 1.5f;
+        [Range(0.25f, 16f)] public float timeScale = 1f;
+        [Tooltip("No lee ni escribe el guardado.")]
+        public bool ignoreSave;
+        [Tooltip("Semilla de los clientes de una partida nueva; 0 = al azar.")]
+        public int seed;
+
+        /// <summary>Opciones que las pruebas automáticas fijan antes de cargar la escena.</summary>
+        public class Overrides
+        {
+            public bool botPlays = true;
+            public float botReactionDelay;
+            public float botMenuSeconds = 0.4f;
+            public float timeScale = 1f;
+            public bool ignoreSave = true;
+            public int seed = 1234;
+            /// <summary>Partida con la que arrancar (por ejemplo, un día avanzado); null = partida nueva.</summary>
+            public SaveState save;
+        }
+
+        public static Overrides TestOverrides;
+        public static GameController Instance { get; private set; }
+        public GameSim Sim { get; private set; }
+
+        BotPlayer bot;
+        NewsItem shownNews;
+        float menuTimer;
+        bool botShopped;
+
+        void Awake()
+        {
+            Instance = this;
+            Application.targetFrameRate = 60;
+            EnsureEventSystem();
+
+            if (TestOverrides != null)
+            {
+                botPlays = TestOverrides.botPlays;
+                botReactionDelay = TestOverrides.botReactionDelay;
+                botMenuSeconds = TestOverrides.botMenuSeconds;
+                timeScale = TestOverrides.timeScale;
+                ignoreSave = TestOverrides.ignoreSave;
+                seed = TestOverrides.seed;
+            }
+
+            GameConfig config = data != null ? data.config : GameConfig.CreateDefault();
+            KitchenLayout kitchenLayout = layout != null ? layout.Build() : KitchenLayout.CreateDefault();
+
+            SaveStore.SaveFile file = ignoreSave ? null : SaveStore.Load();
+            SaveState save = file != null
+                ? file.current
+                : SaveState.NewGame(config, seed != 0 ? seed : System.Environment.TickCount);
+            if (TestOverrides != null && TestOverrides.save != null) save = TestOverrides.save;
+
+            Sim = new GameSim(config, kitchenLayout, save, file != null ? file.night : null);
+            Sim.SaveRequested = WriteSave;
+            bot = new BotPlayer { reactionDelay = botReactionDelay };
+
+            hud.Bind(art);
+            kitchen.Bind(Sim, art, hud, layout != null ? layout.stations : new List<StationView>());
+            closingMenu.Bind(Sim, art);
+            popup.Hide();
+
+            Sim.Resume();
+            if (lighting != null) lighting.Apply(Sim.Phase, 0f, true);
+        }
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            Time.timeScale = 1f;
+        }
+
+        void Update()
+        {
+            if (Sim == null) return;
+            if (!Mathf.Approximately(Time.timeScale, timeScale)) Time.timeScale = timeScale;
+
+            SyncMenus();
+
+            // Pasos cortos para que el juego se comporte igual aunque el frame sea largo o esté acelerado.
+            float remaining = Mathf.Min(Time.deltaTime, 0.5f);
+            Vector2 stick = ReadStick();
+            for (int guard = 0; remaining > 0.0001f && guard < 32 && !Sim.IsPaused; guard++)
+            {
+                float step = Mathf.Min(remaining, 0.05f);
+                remaining -= step;
+                Vec2 input = botPlays ? bot.Decide(Sim, step) : new Vec2(stick.x, stick.y);
+                Sim.Tick(step, input);
+            }
+
+            float dt = Time.deltaTime;
+            kitchen.Refresh(dt);
+            hud.Refresh(Sim);
+            if (lighting != null) lighting.Apply(Sim.Phase, dt, false);
+            DrainEvents();
+        }
+
+        void DrainEvents()
+        {
+            List<GameEvent> events = Sim.Events;
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (sfx != null) sfx.Play(events[i]);
+                kitchen.OnEvent(events[i]);
+                hud.OnEvent(events[i]);
+            }
+            events.Clear();
+        }
+
+        // ------------------------------------------------------------------
+        // Menús: novedades y cierre
+        // ------------------------------------------------------------------
+
+        void SyncMenus()
+        {
+            if (Sim.PendingNews.Count > 0)
+            {
+                NewsItem news = Sim.PendingNews[0];
+                if (news != shownNews)
+                {
+                    shownNews = news;
+                    menuTimer = 0f;
+                    ShowNews(news);
+                }
+            }
+            else if (shownNews != null)
+            {
+                shownNews = null;
+                popup.Hide();
+            }
+
+            closingMenu.Sync();
+
+            bool menuOpen = popup.IsOpen || closingMenu.IsOpen;
+            if (!menuOpen) menuTimer = 0f;
+            else if (botPlays) BotMenus();
+        }
+
+        void ShowNews(NewsItem news)
+        {
+            Sprite icon = null;
+            Color color = Color.white;
+            switch (news.kind)
+            {
+                case NewsKind.NewRecipe:
+                    RecipeDef recipe = Sim.Config.GetRecipe(news.recipeId);
+                    icon = art.Get("bread");
+                    color = Palette.FromHex(recipe != null ? recipe.colorHex : null, Palette.Gold);
+                    break;
+                case NewsKind.Vip:
+                    icon = art.Get("crown");
+                    break;
+                case NewsKind.Tutorial:
+                    icon = art.Get("baker");
+                    break;
+                default:
+                    icon = art.Get("coin");
+                    break;
+            }
+
+            popup.Show(Texts.NewsTitle(news, Sim.Config, Sim.Day), Texts.NewsBody(news, Sim.Config), icon, color,
+                       delegate { Sim.DismissNews(); });
+        }
+
+        /// <summary>El bot también pasa los menús, dejándolos ver un momento.</summary>
+        void BotMenus()
+        {
+            menuTimer += Mathf.Min(Time.unscaledDeltaTime, 0.1f);   // un frame largo no debe saltarse el menú
+            if (menuTimer < botMenuSeconds) return;
+            menuTimer = 0f;
+
+            if (popup.IsOpen)
+            {
+                popup.Confirm();
+                return;
+            }
+
+            if (Sim.Phase == Phase.Failed)
+            {
+                closingMenu.Retry();
+                botShopped = false;
+                return;
+            }
+
+            if (Sim.Phase != Phase.Closing) return;
+            if (!closingMenu.ShowingShop)
+            {
+                closingMenu.OpenShop();
+                botShopped = false;
+            }
+            else if (!botShopped)
+            {
+                BotPlayer.Shop(Sim);
+                closingMenu.RefreshShop();
+                botShopped = true;
+            }
+            else
+            {
+                botShopped = false;
+                closingMenu.OpenNextDay();
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Entrada
+        // ------------------------------------------------------------------
+
+        Vector2 ReadStick()
+        {
+            Vector2 value = joystick != null ? joystick.Value : Vector2.zero;
+            Vector2 keys = ReadKeyboard();
+            return keys.sqrMagnitude > 0.01f ? keys.normalized : value;
+        }
+
+        /// <summary>WASD o flechas, para probar en el editor sin tocar la pantalla.</summary>
+        static Vector2 ReadKeyboard()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard k = Keyboard.current;
+            if (k == null) return Vector2.zero;
+            float x = (k.dKey.isPressed || k.rightArrowKey.isPressed ? 1f : 0f)
+                      - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1f : 0f);
+            float y = (k.wKey.isPressed || k.upArrowKey.isPressed ? 1f : 0f)
+                      - (k.sKey.isPressed || k.downArrowKey.isPressed ? 1f : 0f);
+            return new Vector2(x, y);
+#elif ENABLE_LEGACY_INPUT_MANAGER
+            return new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
+#else
+            return Vector2.zero;
+#endif
+        }
+
+        static void EnsureEventSystem()
+        {
+            if (EventSystem.current != null) return;
+            var go = new GameObject("EventSystem");
+            go.AddComponent<EventSystem>();
+#if ENABLE_INPUT_SYSTEM
+            go.AddComponent<InputSystemUIInputModule>();
+#else
+            go.AddComponent<StandaloneInputModule>();
+#endif
+        }
+
+        // ------------------------------------------------------------------
+        // Guardado
+        // ------------------------------------------------------------------
+
+        void WriteSave()
+        {
+            if (!ignoreSave) SaveStore.Save(Sim.Save, Sim.NightSnapshot);
+        }
+
+        [ContextMenu("Borrar guardado")]
+        void DeleteSave()
+        {
+            SaveStore.Delete();
+            Debug.Log("Guardado borrado: " + SaveStore.Path);
+        }
+    }
+}

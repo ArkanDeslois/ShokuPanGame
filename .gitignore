@@ -1,0 +1,48 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+
+# IDE / proyectos generados
+.vs/
+.idea/
+.vscode/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.unityproj
+*.booproj
+!/Tools/**/*.csproj
+
+# Builds
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Herramientas fuera de Unity
+/Tools/**/bin/
+/Tools/**/obj/
+/Tools/out/
+__pycache__/
+
+# SO
+.DS_Store
+Thumbs.db
+
+# El GDD tiene costos reales del negocio y el repositorio es público: se queda local.
+/Docs/*.pdf

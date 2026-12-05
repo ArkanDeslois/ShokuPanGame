@@ -1,0 +1,14 @@
+# Texto con fin de línea normalizado; Unity serializa escenas y assets como texto (Force Text).
+* text=auto
+
+# Binarios
+*.png binary
+*.jpg binary
+*.psd binary
+*.ttf binary
+*.otf binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.pdf binary
+*.unitypackage binary
