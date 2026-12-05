@@ -162,10 +162,13 @@ namespace ShokuPan.Game
 
             RefreshCoins(sim, dt);
 
-            if (sim.Day != shownDay)
+            // Al cerrar, la partida ya cuenta el día siguiente: la barra sigue mostrando el que terminó
+            // hasta que empiece la preparación del próximo.
+            int day = sim.Phase == Phase.Closing && sim.LastResult != null ? sim.LastResult.day : sim.Day;
+            if (day != shownDay)
             {
-                shownDay = sim.Day;
-                dayText.text = "Día " + sim.Day;
+                shownDay = day;
+                dayText.text = "Día " + day;
             }
 
             RefreshPhase(sim, rules);
