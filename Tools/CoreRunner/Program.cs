@@ -21,6 +21,7 @@ namespace ShokuPan.Tools
             string mode = args.Length > 0 ? args[0] : "test";
             if (mode == "balance") return Balance(args);
             if (mode == "trace") return Trace(args);
+            if (mode == "lost") return LostMix(args);
             return RunTests(args.Length > 1 ? args[1] : null);
         }
 
@@ -132,6 +133,7 @@ namespace ShokuPan.Tools
                 sim.DismissAllNews();
                 sim.Tick(dt, bot.Decide(sim, dt));
                 elapsed += dt;
+                if (sim.Phase == Phase.Closing || sim.Phase == Phase.Failed) continue;   // el día terminó en este tick
                 if (sim.Day != day || elapsed < from) continue;
                 if (elapsed > to) return 0;
 
@@ -162,6 +164,100 @@ namespace ShokuPan.Tools
             return 0;
         }
 
+        /// <summary>
+        /// lost [desde] [hasta] [partidas] [demora]: juega con el bot y cuenta, por receta, cuántos
+        /// panes se pidieron, cuántos se entregaron y cuántos pedían los clientes que se fueron.
+        /// </summary>
+        static int LostMix(string[] args)
+        {
+            int from = args.Length > 1 ? int.Parse(args[1]) : 11;
+            int to = args.Length > 2 ? int.Parse(args[2]) : 21;
+            int seeds = args.Length > 3 ? int.Parse(args[3]) : 4;
+            float delay = args.Length > 4 ? float.Parse(args[4], CultureInfo.InvariantCulture) : 0.6f;
+            const float dt = 0.05f;
+
+            GameConfig config = GameConfig.CreateDefault();
+            var asked = new Dictionary<string, int>();
+            var served = new Dictionary<string, int>();
+            var lost = new Dictionary<string, int>();
+            var made = new Dictionary<string, int>();
+            int lostCustomers = 0;
+            int multiLost = 0;
+            float idle = 0f;
+            float total = 0f;
+
+            for (int s = 0; s < seeds; s++)
+            {
+                var sim = new GameSim(config, KitchenLayout.CreateDefault(), SaveState.NewGame(config, 1000 + s * 77), null);
+                var bot = new BotPlayer { reactionDelay = delay };
+                sim.Resume();
+                var orders = new Dictionary<int, List<string>>();
+                int guard = 0;
+
+                while (sim.Day <= to && guard++ < 5000000)
+                {
+                    if (sim.Phase == Phase.Failed) { sim.RetryAfterFail(); BotPlayer.Shop(sim); sim.FinishClosing(); continue; }
+                    if (sim.Phase == Phase.Closing) { BotPlayer.Shop(sim); sim.FinishClosing(); continue; }
+
+                    sim.DismissAllNews();
+                    sim.Tick(dt, bot.Decide(sim, dt));
+                    bool counting = sim.Day >= from;
+                    if (counting && sim.Phase == Phase.Open)
+                    {
+                        total += dt;
+                        if (bot.Current.waiting) idle += dt;
+                    }
+
+                    foreach (Customer c in sim.Queue)
+                        if (!orders.ContainsKey(c.id)) orders[c.id] = new List<string>(c.order);
+
+                    foreach (GameEvent e in sim.Events)
+                    {
+                        if (!counting) continue;
+                        List<string> order;
+                        if (e.type == GameEventType.WorkStarted && e.id != null) Add(made, e.id, 1);
+                        if (!orders.TryGetValue(e.customerId, out order)) continue;
+                        if (e.type == GameEventType.CustomerServed)
+                            foreach (string r in order) { Add(asked, r, 1); Add(served, r, 1); }
+                        if (e.type == GameEventType.CustomerLost)
+                        {
+                            lostCustomers++;
+                            if (order.Count > 1) multiLost++;
+                            foreach (string r in order) { Add(asked, r, 1); Add(lost, r, 1); }
+                        }
+                    }
+                    sim.Events.Clear();
+                }
+            }
+
+            Console.WriteLine("Días " + from + "-" + to + ", " + seeds + " partidas, bot con " + delay + " s de demora");
+            Console.WriteLine("Clientes perdidos: " + lostCustomers + " (" + multiLost + " con pedido de 2 o más)");
+            Console.WriteLine("Tiempo esperando con la tienda abierta: " + (total > 0 ? (100f * idle / total).ToString("0") : "0") + " %");
+            Console.WriteLine("Receta      | Pedidos | Entregados | De perdidos | Bandejas hechas");
+            foreach (RecipeDef recipe in config.EnabledRecipes())
+            {
+                int a, sv, l, m;
+                asked.TryGetValue(recipe.id, out a);
+                served.TryGetValue(recipe.id, out sv);
+                lost.TryGetValue(recipe.id, out l);
+                made.TryGetValue(recipe.id, out m);
+                Console.WriteLine(recipe.id.PadRight(11) + " | " + a.ToString().PadLeft(7) + " | " + sv.ToString().PadLeft(10)
+                                  + " | " + l.ToString().PadLeft(11) + " | " + m.ToString().PadLeft(15));
+            }
+            return 0;
+        }
+
+        static void Add(Dictionary<string, int> map, string key, int amount)
+        {
+            int n;
+            map.TryGetValue(key, out n);
+            map[key] = n + amount;
+        }
+
+        /// <summary>
+        /// balance [días] [partidas] [ajustes...]: ajustes opcionales para probar balance sin tocar los datos,
+        /// por ejemplo fade=6 faded=0.3 repeat=0.5 late=13 (clientes de los días 11+) bot=normal.
+        /// </summary>
         static int Balance(string[] args)
         {
             int days = args.Length > 1 ? int.Parse(args[1]) : 10;
@@ -169,12 +265,40 @@ namespace ShokuPan.Tools
 
             GameConfig config = GameConfig.CreateDefault();
             KitchenLayout layout = KitchenLayout.CreateDefault();
+            string onlyBot = null;
+            for (int a = 3; a < args.Length; a++)
+            {
+                string[] kv = args[a].Split('=');
+                if (kv.Length != 2) continue;
+                float value;
+                float.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out value);
+                switch (kv[0])
+                {
+                    case "fade": config.rules.fadeAfterDays = (int)value; break;
+                    case "faded": config.rules.fadedRecipeWeight = value; break;
+                    case "repeat": config.rules.repeatItemChance = value; break;
+                    case "extra": config.rules.extraItemChance = value; break;
+                    case "patience":
+                        foreach (DayDef d in config.days) if (d.day >= 6) d.normalPatience = value;
+                        break;
+                    case "late":
+                        foreach (DayDef d in config.days) if (d.day >= 11) d.customers = (int)value;
+                        break;
+                    case "bot": onlyBot = kv[1]; break;
+                    case "room": Advisor.SpeculationRoom = (int)value; break;
+                    case "missing": Advisor.SpeculationMissing = value; break;
+                    case "vitrina": config.rules.vitrinaCapacity = (int)value; break;
+                }
+                Console.WriteLine("ajuste: " + args[a]);
+            }
 
             float[] delays = { 0f, 0.6f, 1.2f };
             string[] names = { "experto (sin demora)", "normal (0.6 s por decisión)", "novato (1.2 s por decisión)" };
+            string[] keys = { "experto", "normal", "novato" };
 
             for (int p = 0; p < delays.Length; p++)
             {
+                if (onlyBot != null && onlyBot != keys[p]) continue;
                 Console.WriteLine("=== Bot " + names[p] + " ===");
                 var earnings = new double[days];
                 var lost = new double[days];

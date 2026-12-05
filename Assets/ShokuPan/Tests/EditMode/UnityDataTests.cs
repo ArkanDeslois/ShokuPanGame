@@ -121,10 +121,18 @@ namespace ShokuPan.Tests
                          })
                     Assert.GreaterOrEqual(layout.FindStation(type), 0, "Falta la estación " + type + " en la escena");
 
-                // Cada receta activa necesita su puesto de moldeado.
-                int recipes = controller.data.config.EnabledRecipes().Count;
-                Assert.GreaterOrEqual(layout.CountStations(StationType.Shaping), recipes,
-                                      "Hay más recetas activas que puestos de moldeado");
+                // Cada familia necesita su puesto de moldeado y cada masa especial su puesto de amasado.
+                GameConfig config = controller.data.config;
+                Assert.GreaterOrEqual(layout.CountStations(StationType.Shaping), config.families.Count,
+                                      "Hay más familias de recetas que puestos de moldeado");
+                Assert.GreaterOrEqual(layout.CountStations(StationType.Kneading), 1 + config.doughs.Count,
+                                      "Falta el puesto de amasado de una masa especial");
+                foreach (RecipeDef recipe in config.EnabledRecipes())
+                {
+                    Assert.IsNotNull(config.GetFamily(recipe.family), recipe.name + " no tiene familia");
+                    if (recipe.griddleFilling)
+                        Assert.GreaterOrEqual(layout.FindStation(StationType.Griddle), 0, "Falta la plancha en la escena");
+                }
 
                 for (int i = 0; i < layout.stations.Count; i++)
                 {

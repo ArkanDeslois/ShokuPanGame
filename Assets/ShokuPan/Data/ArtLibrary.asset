@@ -95,3 +95,39 @@ MonoBehaviour:
     sprite: {fileID: 21300000, guid: 0bf8b9ebe3802e94986ae6a3deed8a96, type: 3}
   - name: white
     sprite: {fileID: 21300000, guid: 98b034e18e57e0a458605623a8f68e4e, type: 3}
+  - name: bread_anko
+    sprite: {fileID: 21300000, guid: d2c3b82841202e74eaffeec1e5485323, type: 3}
+  - name: bread_canela
+    sprite: {fileID: 21300000, guid: 1153587bd6fbd8a4e96ba2032eab2cd6, type: 3}
+  - name: bread_familiar
+    sprite: {fileID: 21300000, guid: 341e076bfcddeb64685e14f2a431c427, type: 3}
+  - name: bread_fruit
+    sprite: {fileID: 21300000, guid: cca1746dff31e2641a1f3b1ebc712448, type: 3}
+  - name: bread_katsu
+    sprite: {fileID: 21300000, guid: 574f28dca637db148a23e6304c796fc6, type: 3}
+  - name: bread_matcha
+    sprite: {fileID: 21300000, guid: 9aca9d5f82d0b44449310b5ddbd23267, type: 3}
+  - name: bread_queso
+    sprite: {fileID: 21300000, guid: 46026613ecaadf2448b8d69ac07c61dc, type: 3}
+  - name: bread_shokupan
+    sprite: {fileID: 21300000, guid: 2ff72ad47bca3984bbb5874ca83ed045, type: 3}
+  - name: bread_shoripan
+    sprite: {fileID: 21300000, guid: 6743ac61376bcbe4c819ac88856b10ef, type: 3}
+  - name: bread_tableno
+    sprite: {fileID: 21300000, guid: 76d61726101b63d4798d258d2981a59a, type: 3}
+  - name: bread_tamago
+    sprite: {fileID: 21300000, guid: e5a9c8863337920449a08ec7d7ebca43, type: 3}
+  - name: filling_chorizo
+    sprite: {fileID: 21300000, guid: 092b0f36ed54aeb47818df5d8a1a40d4, type: 3}
+  - name: filling_chorizo_tableno
+    sprite: {fileID: 21300000, guid: e5508fc94ab4aa54db6cf61bf74f1f96, type: 3}
+  - name: filling_chuleta
+    sprite: {fileID: 21300000, guid: f505a9fbbc478274cb645792425df427, type: 3}
+  - name: shelf
+    sprite: {fileID: 21300000, guid: 0c110c07faab79346b2d08c671bc8074, type: 3}
+  - name: st_board
+    sprite: {fileID: 21300000, guid: 16e891bacdb41854aaa294e69df730e9, type: 3}
+  - name: st_griddle
+    sprite: {fileID: 21300000, guid: 71c0262d0d251d144afb02089077526d, type: 3}
+  - name: st_matcha
+    sprite: {fileID: 21300000, guid: fca22f44a34b12d44993289de24148d7, type: 3}

@@ -20,7 +20,10 @@ namespace ShokuPan.Core
     // El menú del cierre: ingredientes (con fiado), una mejora por día y skills con estrellas.
     public sealed partial class GameSim
     {
-        /// <summary>Ingredientes que se pueden comprar para el día que viene: la masa y los rellenos ya desbloqueados.</summary>
+        /// <summary>
+        /// Ingredientes que se pueden comprar para el día que viene: la masa y lo que gastan las recetas
+        /// ya desbloqueadas (rellenos, matcha, rellenos de la plancha).
+        /// </summary>
         public List<IngredientDef> ShopIngredients()
         {
             var list = new List<IngredientDef>();
@@ -28,11 +31,7 @@ namespace ShokuPan.Core
             if (dough != null) list.Add(dough);
 
             List<RecipeDef> recipes = Config.UnlockedRecipes(Save.day);
-            for (int i = 0; i < recipes.Count; i++)
-            {
-                IngredientDef ing = Config.GetIngredient(recipes[i].fillingId);
-                if (ing != null && !list.Contains(ing)) list.Add(ing);
-            }
+            for (int i = 0; i < recipes.Count; i++) Config.IngredientsOf(recipes[i], list);
             return list;
         }
 
@@ -60,7 +59,10 @@ namespace ShokuPan.Core
         {
             var list = new List<UpgradeDef>();
             for (int i = 0; i < Config.upgrades.Count; i++)
-                if (Config.upgrades[i].enabled) list.Add(Config.upgrades[i]);
+            {
+                UpgradeDef u = Config.upgrades[i];
+                if (u.enabled && u.minDay <= Save.day) list.Add(u);
+            }
             return list;
         }
 
@@ -74,7 +76,7 @@ namespace ShokuPan.Core
         {
             if (Phase != Phase.Closing) return ShopBlock.NotInShop;
             UpgradeDef u = Config.GetUpgrade(id);
-            if (u == null || !u.enabled) return ShopBlock.Unavailable;
+            if (u == null || !u.enabled || u.minDay > Save.day) return ShopBlock.Unavailable;
             if (Save.upgrades.Contains(id)) return ShopBlock.AlreadyOwned;
             if (!string.IsNullOrEmpty(u.requires) && !Save.upgrades.Contains(u.requires)) return ShopBlock.MissingRequirement;
             if (UpgradesBoughtTonight >= Config.rules.upgradesPerDay) return ShopBlock.DailyLimit;

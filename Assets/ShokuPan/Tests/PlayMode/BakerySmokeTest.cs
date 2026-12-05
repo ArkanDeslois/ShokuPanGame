@@ -234,6 +234,116 @@ namespace ShokuPan.Tests.PlayMode
         }
 
         [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator DayThirteen_ThePlanchaArrives_AndTheBotCooksTheChorizo()
+        {
+            GameConfig config = GameConfig.CreateDefault();
+            SaveState save = SaveState.NewGame(config, 1313);
+            save.day = 13;
+            save.coins = 60;
+            save.traysTotal = 3;
+            save.upgrades.AddRange(new[] { "segunda_bandeja", "tercera_bandeja", "amasadora", "fermentadora_doble", "segundo_horno", "vitrina_grande" });
+            save.usedStations.Add("kneading:1");   // el matcha ya se usó el día 11
+            save.seenNews.Add("recipe:matcha");
+            save.AddStock("masa", 6);
+            save.AddStock("chorizo", 2);
+            save.AddStock("huevo", 1);
+            save.AddStock("canela", 1);
+            save.AddStock("matcha", 1);
+
+            GameController.TestOverrides = new GameController.Overrides
+            {
+                botPlays = false,
+                botMenuSeconds = 0.4f,
+                timeScale = 8f,
+                ignoreSave = true,
+                seed = 1313,
+                save = save
+            };
+
+            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Single);
+            yield return null;
+            GameController game = GameController.Instance;
+            GameSim sim = game.Sim;
+            Assert.AreEqual(13, sim.Day);
+            int griddle = sim.FindStation(StationType.Griddle);
+            Assert.IsTrue(sim.IsStationUnlocked(griddle), "La plancha llega el día 13");
+            Assert.IsTrue(sim.StationNeedsGuide(griddle));
+
+            Assert.AreEqual(NewsKind.NewRecipe, sim.PendingNews[0].kind);
+            yield return null;
+            Assert.IsTrue(game.popup.IsOpen);
+            yield return Capture(game, "30-dia13-shoripan");
+
+            game.botPlays = true;
+            int board = sim.BoardOf("plancha");
+            yield return WaitUntil(delegate { return sim.Stations[board].deposits.Count > 0 || !sim.StationNeedsGuide(griddle); }, 120f,
+                                   "que el bot cocine el chorizo y lo deje en la mesa de la Plancha");
+            game.botPlays = false;
+            yield return null;
+            yield return Capture(game, "31-dia13-relleno-en-la-mesa");
+            Assert.IsFalse(sim.StationNeedsGuide(griddle), "Tras el primer uso la flecha deja de guiar la plancha");
+
+            game.botPlays = true;
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Closing || sim.Phase == Phase.Failed; }, 150f, "terminar el día 13");
+        }
+
+        [UnityTest]
+        [Timeout(300000)]
+        public IEnumerator DayTwentyOne_FullKitchen()
+        {
+            GameConfig config = GameConfig.CreateDefault();
+            SaveState save = SaveState.NewGame(config, 2121);
+            save.day = 21;
+            save.coins = 120;
+            save.traysTotal = 3;
+            save.upgrades.AddRange(new[]
+            {
+                "segunda_bandeja", "tercera_bandeja", "amasadora", "fermentadora_doble", "segundo_horno",
+                "vitrina_grande", "plancha_doble", "robot_lavaplatos", "banca_espera"
+            });
+            save.usedStations.Add("kneading:1");
+            save.usedStations.Add("griddle");
+            foreach (RecipeDef recipe in config.EnabledRecipes())
+                if (recipe.unlockDay < 21) save.seenNews.Add("recipe:" + recipe.id);
+            save.AddStock("masa", 8);
+            foreach (string ing in new[] { "huevo", "canela", "anko", "mozzarella", "matcha", "chorizo", "chuleta", "chorizo_tableno", "crema_fruta" })
+                save.AddStock(ing, 2);
+
+            GameController.TestOverrides = new GameController.Overrides
+            {
+                botPlays = false,
+                botMenuSeconds = 0.4f,
+                timeScale = 8f,
+                ignoreSave = true,
+                seed = 2121,
+                save = save
+            };
+
+            yield return SceneManager.LoadSceneAsync(SceneName, LoadSceneMode.Single);
+            yield return null;
+            GameController game = GameController.Instance;
+            GameSim sim = game.Sim;
+            Assert.AreEqual(21, sim.Day);
+            yield return null;
+            yield return Capture(game, "40-dia21-familiar");
+
+            game.popup.Confirm();
+            game.botPlays = true;
+            yield return WaitUntil(delegate { return sim.Phase == Phase.Open && sim.VitrinaTotal >= 10 && sim.Queue.Count >= 2; }, 120f,
+                                   "llenar la vitrina con la tienda abierta");
+            game.botPlays = false;
+            yield return null;
+            yield return Capture(game, "41-dia21-cocina-completa");
+
+            game.botPlays = true;
+            yield return WaitGameSeconds(sim, 25f);
+            game.botPlays = false;
+            yield return null;
+            yield return Capture(game, "42-dia21-mas-tarde");
+        }
+
+        [UnityTest]
         [Timeout(240000)]
         public IEnumerator IdlePlayer_LosesTheDay_AndGoesBackToThePreviousNight()
         {

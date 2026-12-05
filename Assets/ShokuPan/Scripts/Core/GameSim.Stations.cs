@@ -16,6 +16,7 @@ namespace ShokuPan.Core
             for (int i = 0; i < Stations.Count; i++)
             {
                 StationState st = Stations[i];
+                if (!st.unlocked) continue;
                 bool passive = IsPassive(st);
 
                 // Robot lavaplatos: empieza la siguiente bandeja sin ayuda.
@@ -50,8 +51,7 @@ namespace ShokuPan.Core
                                 slot.ring = RingState.Spoiled;
                                 slot.t = 0f;
                                 slot.duration = 0f;
-                                if (slot.content != null)
-                                    slot.content.kind = slot.content.IsTray ? ItemKind.BurntTray : ItemKind.SpoiledDough;
+                                if (slot.content != null) slot.content.kind = SpoiledKind(slot.content);
                                 Stats.spoiled++;
                                 Emit(GameEventType.ItemSpoiled, i, s);
                             }
@@ -59,6 +59,13 @@ namespace ShokuPan.Core
                     }
                 }
             }
+        }
+
+        static ItemKind SpoiledKind(Item item)
+        {
+            if (item.IsTray) return ItemKind.BurntTray;
+            if (item.IsFilling) return ItemKind.BurntFilling;
+            return ItemKind.SpoiledDough;
         }
 
         bool IsPassive(StationState st)
@@ -88,19 +95,16 @@ namespace ShokuPan.Core
 
                 case StationType.Fermenter:
                     if (slot.content != null) slot.content.kind = ItemKind.FermentedDough;
-                    slot.ring = RingState.Ready;
-                    slot.t = 0f;
-                    slot.duration = ReadyWindow;
-                    Emit(GameEventType.RingReady, st.index, slotIndex);
+                    MakeReady(st, slotIndex);
                     break;
 
                 case StationType.Oven:
-                case StationType.Griddle:
                     if (slot.content != null) slot.content.kind = ItemKind.BakedTray;
-                    slot.ring = RingState.Ready;
-                    slot.t = 0f;
-                    slot.duration = ReadyWindow;
-                    Emit(GameEventType.RingReady, st.index, slotIndex);
+                    MakeReady(st, slotIndex);
+                    break;
+
+                case StationType.Griddle:
+                    MakeReady(st, slotIndex);   // el relleno ya está cocido: hay que llevarlo a su mesa
                     break;
 
                 case StationType.Sink:
@@ -113,6 +117,15 @@ namespace ShokuPan.Core
                     Emit(GameEventType.TrayWashed, st.index, slotIndex);
                     break;
             }
+        }
+
+        void MakeReady(StationState st, int slotIndex)
+        {
+            SlotState slot = st.slots[slotIndex];
+            slot.ring = RingState.Ready;
+            slot.t = 0f;
+            slot.duration = ReadyWindow;
+            Emit(GameEventType.RingReady, st.index, slotIndex);
         }
 
         // ------------------------------------------------------------------
@@ -132,13 +145,20 @@ namespace ShokuPan.Core
             float dwell = st.type == StationType.Trash ? r.trashDwellSeconds : r.activationDwellSeconds;
             if (p.stillTime < dwell) return;
 
+            if (!st.unlocked)
+            {
+                // Las mesas de moldeado sin familia todavía se ven; el resto aún no está en la panadería.
+                if (st.type == StationType.Shaping) p.block = BlockReason.RecipeLocked;
+                return;
+            }
+
             switch (st.type)
             {
                 case StationType.Kneading: p.block = InteractKneading(st, dt); break;
                 case StationType.Fermenter: p.block = InteractPassive(st, ItemKind.Dough); break;
                 case StationType.Shaping: p.block = InteractShaping(st, dt); break;
                 case StationType.Oven: p.block = InteractPassive(st, ItemKind.RawTray); break;
-                case StationType.Griddle: p.block = InteractPassive(st, ItemKind.RawTray); break;
+                case StationType.Griddle: p.block = InteractGriddle(st); break;
                 case StationType.Vitrina: p.block = InteractVitrina(st); break;
                 case StationType.Sink: p.block = InteractSink(st, dt); break;
                 case StationType.Counter: p.block = InteractCounter(st, dt); break;
@@ -152,6 +172,8 @@ namespace ShokuPan.Core
             SlotState slot = st.slots[0];
             Item carried = Player.carried;
             Rules r = Config.rules;
+            string dough = KneadDough(st.place.index) ?? "";
+            DoughDef special = Config.GetDough(dough);
 
             switch (slot.ring)
             {
@@ -160,9 +182,11 @@ namespace ShokuPan.Core
                     slot.hold += dt;
                     if (slot.hold >= r.readyHoldSeconds)
                     {
-                        Player.carried = slot.content ?? Item.Dough();
+                        Player.carried = slot.content ?? Item.Dough(dough);
                         slot.Clear();
                         Emit(GameEventType.ItemPicked, st.index, 0);
+                        string key = GuideKey(st);
+                        if (key != null) MarkStationUsed(key);
                     }
                     return BlockReason.None;
 
@@ -180,19 +204,22 @@ namespace ShokuPan.Core
                         if (!PassiveKneading) return BlockReason.HandsFull;
                     }
                     if (Save.GetStock(r.doughIngredientId) <= 0) return BlockReason.NoIngredients;
+                    if (special != null && Save.GetStock(special.ingredientId) <= 0) return BlockReason.NoDoughIngredient;
+
                     Save.AddStock(r.doughIngredientId, -1);
-                    slot.Start(st.def.seconds, Item.Dough());
+                    if (special != null) Save.AddStock(special.ingredientId, -1);
+                    slot.Start(st.def.seconds, Item.Dough(dough));
                     Emit(GameEventType.WorkStarted, st.index, 0);
                     return BlockReason.None;
             }
         }
 
-        /// <summary>Fermentadora, horno y plancha: se deja el producto, avanza solo y se recoge en verde.</summary>
+        /// <summary>Fermentadora y horno: se deja el producto, avanza solo y se recoge en verde.</summary>
         BlockReason InteractPassive(StationState st, ItemKind inputKind)
         {
             Item carried = Player.carried;
 
-            if (carried != null && carried.kind == inputKind && Accepts(st, carried))
+            if (carried != null && carried.kind == inputKind)
             {
                 SlotState free = st.FirstSlot(RingState.Hidden);
                 if (free != null)
@@ -233,12 +260,36 @@ namespace ShokuPan.Core
             return BestPickup(st) != null ? BlockReason.HandsFull : BlockReason.None;
         }
 
-        bool Accepts(StationState st, Item item)
+        /// <summary>
+        /// Plancha: con las manos libres se recoge el relleno listo o, si no hay, se pone a cocinar el
+        /// relleno que más falta (sale de la despensa). El relleno cocido se lleva a su mesa de moldeado.
+        /// </summary>
+        BlockReason InteractGriddle(StationState st)
         {
-            if (item.kind != ItemKind.RawTray) return true;
-            RecipeDef recipe = Config.GetRecipe(item.recipeId);
-            StationType cook = recipe != null ? recipe.cookStation : StationType.Oven;
-            return cook == st.type;
+            Item carried = Player.carried;
+            SlotState done = BestPickup(st);
+
+            if (carried != null) return done != null ? BlockReason.HandsFull : BlockReason.None;
+
+            if (done != null)
+            {
+                int slotIndex = st.slots.IndexOf(done);
+                Player.carried = done.content;
+                done.Clear();
+                Emit(GameEventType.ItemPicked, st.index, slotIndex);
+                return BlockReason.None;
+            }
+
+            SlotState free = st.FirstSlot(RingState.Hidden);
+            if (free == null) return BlockReason.None;   // todo se está cocinando
+
+            RecipeDef recipe = NextGriddleRecipe();
+            if (recipe == null) return BlockReason.NoFilling;
+
+            Save.AddStock(recipe.fillingId, -1);
+            free.Start(st.def.seconds, Item.CookedFilling(recipe.fillingId, recipe.id));
+            Emit(GameEventType.WorkStarted, st.index, st.slots.IndexOf(free));
+            return BlockReason.None;
         }
 
         /// <summary>El producto más urgente de recoger: el que se pierde antes; si no hay, uno ya perdido.</summary>
@@ -261,18 +312,47 @@ namespace ShokuPan.Core
             return best ?? st.FirstSlot(RingState.Spoiled);
         }
 
+        /// <summary>
+        /// Mesa de moldeado de una familia: con masa fermentada hace la receta que más falta de su
+        /// familia y ahí se gasta el relleno. Las recetas de la plancha usan el relleno cocido que se
+        /// dejó antes en esta mesa.
+        /// </summary>
         BlockReason InteractShaping(StationState st, float dt)
         {
-            RecipeDef recipe = ShapingRecipe(st.place.index);
-            if (recipe == null) return BlockReason.RecipeLocked;
-
             SlotState slot = st.slots[0];
             Item carried = Player.carried;
             Rules r = Config.rules;
 
+            // Los rellenos de la plancha se dejan en su mesa en cualquier momento.
+            if (carried != null && carried.kind == ItemKind.CookedFilling)
+            {
+                FamilyDef family = BoardFamily(st.place.index);
+                RecipeDef target = Config.GetRecipe(carried.recipeId);
+                if (family == null || target == null || target.family != family.id) return BlockReason.WrongItem;
+                if (st.deposits.Count >= r.maxBoardDeposits) return BlockReason.DepositFull;
+
+                st.deposits.Add(carried);
+                Player.carried = null;
+                Emit(GameEventType.FillingDeposited, st.index, -1, -1, -1, 0, 0, carried.recipeId);
+                MarkStationUsed("griddle");
+                return BlockReason.None;
+            }
+
             switch (slot.ring)
             {
                 case RingState.Ready:
+                {
+                    if (carried != null && carried.kind == ItemKind.FermentedDough)
+                    {
+                        // Intercambio en un solo gesto, como en el horno: la masa nueva queda en la mesa
+                        // (se moldea al volver con las manos libres) y sale la bandeja moldeada.
+                        Item tray = slot.content;
+                        BlockReason swap = StartShaping(st, carried);
+                        if (swap != BlockReason.None) return swap;
+                        Player.carried = tray;
+                        Emit(GameEventType.ItemPicked, st.index, 0);
+                        return BlockReason.None;
+                    }
                     if (carried != null) return carried.kind == ItemKind.RawTray ? BlockReason.None : BlockReason.HandsFull;
                     slot.hold += dt;
                     if (slot.hold >= r.readyHoldSeconds)
@@ -282,6 +362,7 @@ namespace ShokuPan.Core
                         Emit(GameEventType.ItemPicked, st.index, 0);
                     }
                     return BlockReason.None;
+                }
 
                 case RingState.Filling:
                     if (carried != null) return BlockReason.HandsFull;
@@ -290,22 +371,63 @@ namespace ShokuPan.Core
                     return BlockReason.None;
 
                 default:
-                    if (carried == null) return BlockReason.NeedDough;
+                {
+                    if (carried == null)
+                    {
+                        BlockReason reason;
+                        PreviewShaping(st.index, "", out reason);
+                        return reason == BlockReason.NeedGriddleFilling ? reason : BlockReason.NeedDough;
+                    }
                     if (carried.kind == ItemKind.RawTray) return BlockReason.None;   // acaba de recogerla aquí
                     if (carried.kind != ItemKind.FermentedDough) return BlockReason.WrongItem;
-                    if (TraysClean <= 0) return BlockReason.NoCleanTray;
 
-                    bool needsFilling = !string.IsNullOrEmpty(recipe.fillingId);
-                    if (needsFilling && Save.GetStock(recipe.fillingId) <= 0) return BlockReason.NoFilling;
-
-                    // Aquí se elige la receta y se gasta el relleno.
-                    TraysClean--;
-                    if (needsFilling) Save.AddStock(recipe.fillingId, -1);
-                    Player.carried = null;
-                    slot.Start(st.def.seconds, Item.RawTray(recipe.id, r.breadsPerDough));
-                    Emit(GameEventType.WorkStarted, st.index, 0);
-                    return BlockReason.None;
+                    BlockReason started = StartShaping(st, carried);
+                    if (started == BlockReason.None) Player.carried = null;
+                    return started;
+                }
             }
+        }
+
+        /// <summary>Decide la receta para esa masa, gasta el relleno y una bandeja limpia, y empieza a moldear.</summary>
+        BlockReason StartShaping(StationState st, Item dough)
+        {
+            BlockReason reason;
+            RecipeDef recipe = PreviewShaping(st.index, dough.doughId, out reason);
+            if (recipe == null) return reason;
+            if (TraysClean <= 0) return BlockReason.NoCleanTray;
+
+            if (recipe.griddleFilling) RemoveDeposit(st, recipe.id);
+            else if (!string.IsNullOrEmpty(recipe.fillingId)) Save.AddStock(recipe.fillingId, -1);
+            TraysClean--;
+            st.slots[0].Start(st.def.seconds, MakeTray(recipe));
+            Emit(GameEventType.WorkStarted, st.index, 0, -1, -1, 0, 0, recipe.id);
+            return BlockReason.None;
+        }
+
+        static void RemoveDeposit(StationState st, string recipeId)
+        {
+            for (int i = 0; i < st.deposits.Count; i++)
+            {
+                if (st.deposits[i].recipeId != recipeId) continue;
+                st.deposits.RemoveAt(i);
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Una masa rinde una bandeja. Si la receta usa varias porciones por pieza (el familiar usa 4),
+        /// las porciones que sobran salen como su receta de sobra (2 Shokupan) en la misma bandeja.
+        /// </summary>
+        Item MakeTray(RecipeDef recipe)
+        {
+            int perDough = Math.Max(1, Config.rules.breadsPerDough);
+            int portions = Math.Max(1, recipe.portions);
+            int count = Math.Max(1, perDough / portions);
+            int leftover = Math.Max(0, perDough - count * portions);
+            RecipeDef side = Config.GetRecipe(recipe.remainderRecipeId);
+            return side != null && leftover > 0
+                ? Item.RawTray(recipe.id, count, side.id, leftover)
+                : Item.RawTray(recipe.id, count);
         }
 
         BlockReason InteractVitrina(StationState st)
@@ -326,16 +448,25 @@ namespace ShokuPan.Core
 
             if (carried.kind == ItemKind.BakedTray)
             {
+                int remaining = carried.count + carried.sideCount;
                 int space = VitrinaCapacity - VitrinaTotal;
-                if (space < carried.count) space += MakeRoom(st, carried.recipeId, carried.count - space);
+                if (space < remaining) space += MakeRoom(st, carried.recipeId, carried.sideRecipeId, remaining - space);
                 if (space <= 0) return BlockReason.VitrinaFull;
 
-                int moved = Math.Min(space, carried.count);
-                AddVitrina(carried.recipeId, moved);
-                carried.count -= moved;
-                Emit(GameEventType.BreadStocked, st.index, -1, -1, -1, moved, 0, carried.recipeId);
+                int main = Math.Min(space, carried.count);
+                AddVitrina(carried.recipeId, main);
+                carried.count -= main;
+                space -= main;
 
-                if (carried.count > 0) return BlockReason.VitrinaFull;
+                int side = Math.Min(space, carried.sideCount);
+                if (side > 0)
+                {
+                    AddVitrina(carried.sideRecipeId, side);
+                    carried.sideCount -= side;
+                }
+                Emit(GameEventType.BreadStocked, st.index, -1, -1, -1, main + side, 0, carried.recipeId);
+
+                if (carried.count + carried.sideCount > 0) return BlockReason.VitrinaFull;
 
                 // Cada bandeja horneada queda sucia y espera en el fregadero.
                 Player.carried = null;
@@ -507,12 +638,12 @@ namespace ShokuPan.Core
         /// que más sobra, para que una bandeja de otra receta siempre tenga lugar. Evita que el
         /// jugador quede con la bandeja en la mano sin poder atender. Devuelve cuántos salieron.
         /// </summary>
-        int MakeRoom(StationState st, string incomingRecipe, int needed)
+        int MakeRoom(StationState st, string incoming, string incomingSide, int needed)
         {
             int freed = 0;
             while (freed < needed)
             {
-                string worst = SurplusRecipe(incomingRecipe);
+                string worst = SurplusRecipe(incoming, incomingSide);
                 if (worst == null) break;
                 AddVitrina(worst, -1);
                 freed++;
@@ -526,14 +657,14 @@ namespace ShokuPan.Core
             return freed;
         }
 
-        /// <summary>Receta de la vitrina, distinta de la que entra, con más panes que nadie está pidiendo.</summary>
-        string SurplusRecipe(string incomingRecipe)
+        /// <summary>Receta de la vitrina, distinta de las que entran, con más panes que nadie está pidiendo.</summary>
+        string SurplusRecipe(string incoming, string incomingSide)
         {
             string worst = null;
             int worstSurplus = 0;
             foreach (KeyValuePair<string, int> kv in vitrina)
             {
-                if (kv.Key == incomingRecipe) continue;
+                if (kv.Key == incoming || kv.Key == incomingSide) continue;
                 int surplus = kv.Value - WaitingDemand(kv.Key);
                 if (surplus > worstSurplus)
                 {
@@ -547,110 +678,18 @@ namespace ShokuPan.Core
         /// <summary>La vitrina puede recibir al menos un pan de esa receta (hay lugar o se le puede hacer).</summary>
         public bool VitrinaCanTake(string recipeId)
         {
-            return VitrinaTotal < VitrinaCapacity || SurplusRecipe(recipeId) != null;
+            return VitrinaTotal < VitrinaCapacity || SurplusRecipe(recipeId, null) != null;
         }
 
-        /// <summary>Panes de la receta que piden los clientes en fila (sin contar el pedido que ya va en la mano).</summary>
-        public int WaitingDemand(string recipeId)
+        /// <summary>Recetas que hay en la vitrina, por orden de desbloqueo, con cuántos panes de cada una.</summary>
+        public void VitrinaContents(List<KeyValuePair<string, int>> into)
         {
-            int wanted = 0;
-            for (int i = 0; i < Queue.Count; i++)
+            into.Clear();
+            for (int i = 0; i < unlockedRecipes.Count; i++)
             {
-                List<string> order = Queue[i].order;
-                for (int k = 0; k < order.Count; k++)
-                    if (order[k] == recipeId) wanted++;
+                int n = VitrinaCount(unlockedRecipes[i].id);
+                if (n > 0) into.Add(new KeyValuePair<string, int>(unlockedRecipes[i].id, n));
             }
-
-            Item carried = Player.carried;
-            if (carried != null && carried.kind == ItemKind.Order)
-            {
-                for (int k = 0; k < carried.orderItems.Count; k++)
-                    if (carried.orderItems[k] == recipeId) wanted--;
-            }
-            return Math.Max(0, wanted);
-        }
-
-        /// <summary>Panes de la receta ya moldeados que aún no llegan a la vitrina (en estaciones o en la mano).</summary>
-        public int BreadsInProcess(string recipeId)
-        {
-            int count = 0;
-            for (int i = 0; i < Stations.Count; i++)
-            {
-                List<SlotState> slots = Stations[i].slots;
-                for (int s = 0; s < slots.Count; s++)
-                {
-                    Item item = slots[s].content;
-                    if (item != null && item.IsTray && !item.IsSpoiled && item.recipeId == recipeId) count += item.count;
-                }
-            }
-            Item carried = Player.carried;
-            if (carried != null && carried.IsTray && !carried.IsSpoiled && carried.recipeId == recipeId) count += carried.count;
-            return count;
-        }
-
-        /// <summary>Masas que aún no tienen receta: amasándose, fermentando o en la mano.</summary>
-        public int DoughsUpstream()
-        {
-            int count = 0;
-            for (int i = 0; i < Stations.Count; i++)
-            {
-                StationState st = Stations[i];
-                if (st.type != StationType.Kneading && st.type != StationType.Fermenter) continue;
-                for (int s = 0; s < st.slots.Count; s++)
-                {
-                    RingState ring = st.slots[s].ring;
-                    if (ring != RingState.Hidden && ring != RingState.Spoiled) count++;
-                }
-            }
-            Item carried = Player.carried;
-            if (carried != null && (carried.kind == ItemKind.Dough || carried.kind == ItemKind.FermentedDough)) count++;
-            return count;
-        }
-
-        /// <summary>
-        /// ¿Todavía hay forma de completar el pedido? Cuenta el pan de la vitrina y el que viene en
-        /// camino, y si no alcanza, que haya masa y relleno o crédito para pedirlos por teléfono.
-        /// Un cliente que "espera sin límite" solo empieza a perder la paciencia cuando esto es falso;
-        /// así el día nunca queda trabado esperando a alguien a quien ya no se puede atender.
-        /// </summary>
-        public bool CanStillServe(Customer c)
-        {
-            Item carried = Player.carried;
-            if (carried != null && carried.kind == ItemKind.Order && FindOrderTarget(carried) == c) return true;
-
-            Rules r = Config.rules;
-            bool phone = Phase != Phase.Cleanup && Layout.FindStation(StationType.Phone) >= 0;
-            int budget = Coins + r.debtLimit;
-            int doughs = Save.GetStock(r.doughIngredientId) + DoughsUpstream();
-            IngredientDef doughIngredient = Config.GetIngredient(r.doughIngredientId);
-
-            for (int i = 0; i < c.order.Count; i++)
-            {
-                string id = c.order[i];
-                bool counted = false;
-                for (int k = 0; k < i; k++)
-                    if (c.order[k] == id) { counted = true; break; }
-                if (counted) continue;
-
-                int wanted = 0;
-                for (int k = 0; k < c.order.Count; k++)
-                    if (c.order[k] == id) wanted++;
-                if (wanted <= VitrinaCount(id) + BreadsInProcess(id)) continue;
-
-                // Hace falta otra bandeja de esta receta: una masa y, si lleva, su relleno.
-                RecipeDef recipe = Config.GetRecipe(id);
-                if (recipe == null) return false;
-
-                if (doughs > 0) doughs--;
-                else if (phone && doughIngredient != null && budget >= UrgentPrice(doughIngredient)) budget -= UrgentPrice(doughIngredient);
-                else return false;
-
-                if (string.IsNullOrEmpty(recipe.fillingId) || Save.GetStock(recipe.fillingId) > 0) continue;
-                IngredientDef filling = Config.GetIngredient(recipe.fillingId);
-                if (phone && filling != null && budget >= UrgentPrice(filling)) budget -= UrgentPrice(filling);
-                else return false;
-            }
-            return true;
         }
 
         /// <summary>La vitrina tiene todos los panes del pedido.</summary>
@@ -714,56 +753,6 @@ namespace ShokuPan.Core
             for (int i = 0; i < left.Count; i++)
                 if (left[i] != right[i]) return false;
             return true;
-        }
-
-        /// <summary>Panes de la receta que piden los clientes en fila y que ni la vitrina ni el pedido en mano cubren.</summary>
-        public int UnmetWaitingDemand(string recipeId)
-        {
-            return Math.Max(0, WaitingDemand(recipeId) - VitrinaCount(recipeId));
-        }
-
-        // ------------------------------------------------------------------
-        // Teléfono del proveedor
-        // ------------------------------------------------------------------
-
-        /// <summary>
-        /// Lo que pediría el teléfono ahora, sin menús: primero el relleno agotado que un cliente en
-        /// fila necesita ya; luego la masa si se acabó; luego cualquier otro relleno agotado.
-        /// Null si no falta nada.
-        /// </summary>
-        public IngredientDef NextUrgentIngredient()
-        {
-            Rules r = Config.rules;
-            List<RecipeDef> recipes = unlockedRecipes;
-
-            IngredientDef needed = null;
-            int neededDemand = 0;
-            IngredientDef other = null;
-            for (int i = 0; i < recipes.Count; i++)
-            {
-                RecipeDef recipe = recipes[i];
-                if (string.IsNullOrEmpty(recipe.fillingId) || Save.GetStock(recipe.fillingId) > 0) continue;
-                IngredientDef ing = Config.GetIngredient(recipe.fillingId);
-                if (ing == null) continue;
-
-                if (other == null) other = ing;
-                int demand = BreadsInProcess(recipe.id) > 0 ? 0 : UnmetWaitingDemand(recipe.id);
-                if (demand > neededDemand)
-                {
-                    needed = ing;
-                    neededDemand = demand;
-                }
-            }
-
-            if (needed != null) return needed;
-            if (Save.GetStock(r.doughIngredientId) <= 0) return Config.GetIngredient(r.doughIngredientId);
-            return other;
-        }
-
-        /// <summary>Precio de la compra urgente por teléfono.</summary>
-        public int UrgentPrice(IngredientDef ingredient)
-        {
-            return ingredient.cost * Config.rules.urgentPriceMultiplier;
         }
     }
 }

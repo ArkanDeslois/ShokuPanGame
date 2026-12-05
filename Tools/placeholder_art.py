@@ -130,19 +130,58 @@ def table(w, h):
 
 
 def st_kneading():
-    img, d = table(30, 28)
-    d.ellipse([6, 4, 20, 14], fill=WHITE)            # harina
-    d.ellipse([9, 6, 17, 12], fill=CREAM, outline=rgba("#E2CFA6"))
-    d.line([21, 5, 27, 11], fill=WOOD_DARK, width=2)  # rodillo
-    d.point([(21, 4), (27, 12)], fill=INK)
+    img, d = table(28, 28)
+    d.ellipse([5, 4, 19, 14], fill=WHITE)            # harina
+    d.ellipse([8, 6, 16, 12], fill=CREAM, outline=rgba("#E2CFA6"))
+    d.line([20, 5, 26, 11], fill=WOOD_DARK, width=2)  # rodillo
+    d.point([(20, 4), (26, 12)], fill=INK)
     return img
 
 
-def st_shaping():
+def st_matcha():
+    """Puesto de matcha junto al amasado: lata de matcha, cuenco y batidor."""
+    img, d = table(18, 28)
+    box(d, 2, 2, 7, 10, rgba("#4F7A2E"), INK)        # lata
+    box(d, 3, 3, 5, 2, rgba("#8DB255"))
+    box(d, 3, 6, 5, 3, CREAM)                        # etiqueta
+    d.point([(4, 7), (6, 7)], fill=rgba("#4F7A2E"))
+    d.ellipse([10, 5, 16, 11], fill=rgba("#F3EAD7"), outline=INK)   # cuenco
+    d.ellipse([11, 6, 15, 9], fill=rgba("#8DB255"))
+    d.line([15, 2, 13, 6], fill=WOOD_DARK)           # batidor
+    return img
+
+
+def st_board():
+    """Puesto de la mesa de moldeado: tabla de madera donde va la bandeja."""
     img, d = table(16, 28)
-    box(d, 3, 9, 10, 8, STEEL, STEEL_DARK)           # lugar de la bandeja
-    box(d, 4, 10, 8, 1, STEEL_HI)
-    box(d, 3, 2, 10, 6, WOOD_DARK, INK)              # letrero de la receta
+    box(d, 2, 3, 12, 14, rgba("#F0CC95"), WOOD_DARK)  # tabla de picar
+    box(d, 3, 4, 10, 1, rgba("#FFE2B8"))
+    d.point([(4, 14), (11, 14)], fill=WOOD_DARK)
+    return img
+
+
+def st_griddle():
+    """Plancha: mueble de acero con la plancha negra arriba y dos lugares para cocinar."""
+    img, d = canvas(24, 26)
+    box(d, 0, 0, 24, 24, STEEL, INK)
+    box(d, 2, 2, 20, 14, rgba("#2B2B30"), INK)       # plancha
+    box(d, 3, 3, 18, 1, rgba("#4A4A52"))
+    d.line([4, 9, 19, 9], fill=rgba("#3A3A40"))      # división entre los dos lugares
+    box(d, 2, 17, 20, 2, STEEL_DARK)
+    d.point([(5, 21), (9, 21)], fill=RED)            # perillas
+    d.point([(14, 21), (18, 21)], fill=GOLD)
+    box(d, 2, 24, 4, 2, INK)
+    box(d, 18, 24, 4, 2, INK)
+    return img
+
+
+def shelf():
+    """Repisa de madera de la pared, donde cada mesa muestra el pan que va a hacer."""
+    img, d = canvas(64, 4)
+    box(d, 0, 0, 64, 3, WOOD_MID, INK)
+    box(d, 1, 0, 62, 1, WOOD_HI)
+    box(d, 3, 3, 2, 1, INK)
+    box(d, 59, 3, 2, 1, INK)
     return img
 
 
@@ -214,11 +253,11 @@ def st_trash():
 
 
 def st_vitrina():
-    img, d = canvas(72, 18)
-    box(d, 0, 0, 72, 18, WOOD_MID, INK)
-    box(d, 2, 2, 68, 14, rgba("#FDF6E3"), WOOD_DARK)  # repisa donde van los panes
-    box(d, 3, 9, 66, 1, rgba("#E8D8B4"))
-    box(d, 3, 3, 66, 1, rgba("#DFF2FA"))             # reflejo del vidrio
+    img, d = canvas(96, 18)
+    box(d, 0, 0, 96, 18, WOOD_MID, INK)
+    box(d, 2, 2, 92, 14, rgba("#FDF6E3"), WOOD_DARK)  # repisa donde van los panes
+    box(d, 3, 14, 90, 1, rgba("#E8D8B4"))
+    box(d, 3, 3, 90, 1, rgba("#DFF2FA"))             # reflejo del vidrio
     return img
 
 
@@ -469,6 +508,269 @@ def noren():
 
 
 # ---------------------------------------------------------------------------
+# Panes por receta (16 × 16). El GDD pide panes "más grandes de lo realista, con la forma de
+# bollo y la espiral del logo, para distinguir cada receta de un vistazo": todos comparten el
+# bollo con espiral y cada receta tiene su color y su detalle (relleno, queso, chorizo...).
+# ---------------------------------------------------------------------------
+
+# Cuerpo del bollo: fila -> (desde, hasta), sin contorno (el contorno se agrega al final).
+BUN_ROWS = {
+    4: [(5, 10)], 5: [(3, 12)], 6: [(2, 13)], 7: [(2, 13)], 8: [(2, 13)], 9: [(2, 13)],
+    10: [(2, 13)], 11: [(2, 13)], 12: [(2, 13)], 13: [(3, 12)],
+}
+
+# Bollo alargado (Shoripán y Tableño).
+ROLL_ROWS = {
+    6: [(4, 11)], 7: [(3, 12)], 8: [(3, 12)], 9: [(3, 12)], 10: [(3, 12)], 11: [(3, 12)], 12: [(4, 11)],
+}
+
+# Molde familiar: tres lomos arriba, como el shokupan de 450 g.
+FAMILIAR_ROWS = {
+    2: [(2, 4), (7, 8), (11, 13)], 3: [(1, 5), (6, 9), (10, 14)], 4: [(1, 14)], 5: [(1, 14)], 6: [(1, 14)],
+    7: [(1, 14)], 8: [(1, 14)], 9: [(1, 14)], 10: [(1, 14)], 11: [(1, 14)], 12: [(1, 14)], 13: [(2, 13)],
+}
+
+SPIRAL = [            # la espiral del logo
+    "..ww.",
+    ".w..w",
+    "w.w.w",
+    "w..w.",
+    ".ww..",
+]
+
+MINI_SPIRAL = [
+    ".ww",
+    "w.w",
+    "ww.",
+]
+
+WHITE_BREAD = {"C": rgba("#FFF6DE"), "c": rgba("#F5E1B3"), "d": rgba("#DDBB82"), "h": WHITE}
+
+
+def paint(px, rows, shade):
+    """Pinta el cuerpo fila por fila; shade(y) da el color de cada fila (claro arriba, oscuro abajo)."""
+    for y, spans in rows.items():
+        for x0, x1 in spans:
+            for x in range(x0, x1 + 1):
+                px[x, y] = shade(y)
+
+
+def stamp(px, pattern, ox, oy, colors):
+    for dy, line in enumerate(pattern):
+        for dx, ch in enumerate(line):
+            if ch in colors:
+                px[ox + dx, oy + dy] = colors[ch]
+
+
+def dot(px, colors, ch, points):
+    for x, y in points:
+        px[x, y] = colors[ch]
+
+
+def bun_base(colors, rows=None, light_until=5, mid_until=10):
+    img = Image.new("RGBA", (16, 16), CLEAR)
+    px = img.load()
+    paint(px, rows or BUN_ROWS,
+          lambda y: colors["C"] if y <= light_until else (colors["c"] if y <= mid_until else colors["d"]))
+    return img, px
+
+
+def bread_shokupan():
+    k = {"C": rgba("#F7C873"), "c": rgba("#E9A54A"), "d": rgba("#BD7428"), "w": rgba("#FFF1CF"), "h": WHITE}
+    img, px = bun_base(k)
+    dot(px, k, "h", [(5, 5), (6, 5), (4, 6)])
+    stamp(px, SPIRAL, 5, 7, k)
+    return outline(img)
+
+
+def sando(filling_rows, spiral=True):
+    """Pan blanco partido con el relleno a la vista (los sandos)."""
+    k = dict(WHITE_BREAD)
+    img, px = bun_base(k)
+    dot(px, k, "h", [(5, 5), (6, 5), (4, 6)])
+    if spiral:
+        stamp(px, MINI_SPIRAL, 9, 5, {"w": rgba("#E9B866")})
+    for y, (colors, pattern) in filling_rows.items():
+        for x in range(1, 15):
+            ch = pattern[x] if x < len(pattern) else "."
+            if ch in colors:
+                px[x, y] = colors[ch]
+    return img, px
+
+
+def bread_tamago():
+    y = rgba("#FFD23A")
+    Y = rgba("#EDA912")
+    e = rgba("#FFF8DC")
+    img, px = sando({
+        8: ({"y": y, "e": e}, ".yyyeyyyyyeyyyy."),
+        9: ({"y": y, "e": e}, ".yeyyyyeyyyyyey."),
+        10: ({"Y": Y}, ".YYYYYYYYYYYYYY."),
+    })
+    return outline(img)
+
+
+def bread_canela():
+    k = {"C": rgba("#D88B4A"), "c": rgba("#B5652A"), "d": rgba("#80401A"), "w": rgba("#5E2A10"), "h": rgba("#F2B27A")}
+    img, px = bun_base(k)
+    stamp(px, SPIRAL, 5, 7, k)
+    icing = {"i": WHITE}
+    stamp(px, ["ii..ii..ii", "..ii..ii.."], 3, 5, icing)   # glaseado en zigzag
+    dot(px, k, "h", [(5, 4), (6, 4)])
+    return outline(img)
+
+
+def bread_anko():
+    k = {"C": rgba("#F2B06A"), "c": rgba("#D98F4A"), "d": rgba("#A3602A"), "a": rgba("#5A2036"),
+         "A": rgba("#8A3A55"), "b": rgba("#2B1B10"), "h": WHITE}
+    img, px = bun_base(k)
+    stamp(px, [".AAA.", "aaaaa", "aaAaa", "aaaaa", ".aaa."], 5, 7, k)   # relleno de anko a la vista
+    stamp(px, SPIRAL, 5, 7, {"w": rgba("#2E0F1C")})
+    dot(px, k, "b", [(6, 4), (9, 4), (5, 5), (8, 5), (11, 5)])     # ajonjolí
+    dot(px, k, "h", [(7, 4), (4, 6)])
+    return outline(img)
+
+
+def bread_queso():
+    k = {"C": rgba("#F7C873"), "c": rgba("#E9A54A"), "d": rgba("#BD7428"), "w": rgba("#FFF1CF"),
+         "q": rgba("#FFD84D"), "Q": rgba("#E5A21A"), "h": rgba("#FFF6B8")}
+    img, px = bun_base(k)
+    stamp(px, SPIRAL, 5, 8, k)
+    # Queso derretido por encima, con gotas que caen por el frente.
+    for y, (x0, x1) in {4: (5, 10), 5: (3, 12), 6: (2, 13)}.items():
+        for x in range(x0, x1 + 1):
+            px[x, y] = k["q"]
+    dot(px, k, "q", [(3, 7), (3, 8), (6, 7), (9, 7), (9, 8), (9, 9), (12, 7)])
+    dot(px, k, "Q", [(3, 9), (6, 8), (9, 10), (12, 8), (2, 7), (13, 7)])
+    dot(px, k, "h", [(5, 5), (6, 5), (7, 4)])
+    return outline(img)
+
+
+def bread_matcha():
+    k = {"C": rgba("#AFD171"), "c": rgba("#7FA84A"), "d": rgba("#557A2E"), "w": rgba("#EDF8CF"), "h": rgba("#F4FFE4")}
+    img, px = bun_base(k)
+    dot(px, k, "h", [(5, 5), (6, 5), (4, 6)])
+    stamp(px, SPIRAL, 5, 7, k)
+    return outline(img)
+
+
+def roll(crust, sausage, sausage_dark, sausage_hi):
+    """Bollo alargado con el chorizo asomando por los dos lados y por la abertura de arriba."""
+    img, px = bun_base(crust, ROLL_ROWS, light_until=7, mid_until=10)
+    s = {"r": sausage, "R": sausage_dark, "h": sausage_hi}
+    for x in (1, 2, 13, 14):
+        px[x, 8] = s["h"]
+        px[x, 9] = s["r"]
+        px[x, 10] = s["R"]
+    for x in range(5, 11):
+        px[x, 7] = s["r"]
+    for x in range(6, 10):
+        px[x, 6] = s["R"]
+    dot(px, s, "h", [(6, 7), (7, 7)])
+    stamp(px, MINI_SPIRAL, 7, 9, {"w": crust["w"]})
+    return outline(img)
+
+
+def bread_shoripan():
+    crust = {"C": rgba("#F2B865"), "c": rgba("#D9963F"), "d": rgba("#A3672A"), "w": rgba("#FFE9C2")}
+    return roll(crust, rgba("#C8443A"), rgba("#8E2B22"), rgba("#F07A6A"))
+
+
+def bread_tableno():
+    crust = {"C": rgba("#D99A5A"), "c": rgba("#B5763A"), "d": rgba("#80501F"), "w": rgba("#F5D9AE")}
+    return roll(crust, rgba("#8E2B22"), rgba("#561510"), rgba("#C24A3E"))
+
+
+def bread_katsu():
+    g = rgba("#8CCF5A")
+    k = rgba("#C9813A")
+    K = rgba("#8A4F1C")
+    img, px = sando({
+        8: ({"g": g}, ".gggggggggggggg."),
+        9: ({"k": k, "K": K}, ".kKkkKkkKkkKkkk."),
+        10: ({"k": k, "K": K}, ".kkKkkKkkKkkKkk."),
+    })
+    return outline(img)
+
+
+def bread_fruit():
+    f = rgba("#FFF2E2")
+    p = rgba("#EBC9B4")
+    s = rgba("#E8384F")
+    S = rgba("#FF8FA3")
+    x = rgba("#7CC24F")
+    X = rgba("#2E4A1A")
+    img, px = sando({
+        8: ({"f": f, "s": s, "S": S, "x": x}, ".fSsfffxxfffSsf."),
+        9: ({"f": f, "s": s, "x": x, "X": X}, ".fssffxXxffffssf"[:15] + "."),
+        10: ({"p": p}, ".pppppppppppppp."),
+    })
+    return outline(img)
+
+
+def bread_familiar():
+    k = {"C": rgba("#F7C873"), "c": rgba("#E9A54A"), "d": rgba("#BD7428"), "w": rgba("#FFF1CF"), "h": WHITE}
+    img, px = bun_base(k, FAMILIAR_ROWS, light_until=5, mid_until=10)
+    dot(px, k, "h", [(2, 3), (3, 2), (7, 2), (8, 3), (11, 3), (12, 2)])
+    stamp(px, SPIRAL, 5, 7, k)
+    # Valles entre los tres lomos.
+    dot(px, k, "d", [(5, 3), (10, 3), (5, 4), (10, 4)])
+    return outline(img)
+
+
+BREADS = {
+    "bread_shokupan": bread_shokupan,
+    "bread_tamago": bread_tamago,
+    "bread_canela": bread_canela,
+    "bread_anko": bread_anko,
+    "bread_queso": bread_queso,
+    "bread_matcha": bread_matcha,
+    "bread_shoripan": bread_shoripan,
+    "bread_katsu": bread_katsu,
+    "bread_tableno": bread_tableno,
+    "bread_fruit": bread_fruit,
+    "bread_familiar": bread_familiar,
+}
+
+
+# Rellenos de la plancha (12 × 8), ya cocidos.
+def filling_sausage(base, dark, hi):
+    img = Image.new("RGBA", (12, 8), CLEAR)
+    px = img.load()
+    rows = {2: (3, 8), 3: (2, 9), 4: (1, 10), 5: (2, 9)}
+    for y, (x0, x1) in rows.items():
+        for x in range(x0, x1 + 1):
+            px[x, y] = base if y < 5 else dark
+    for x in (3, 4, 5):
+        px[x, 3] = hi
+    for x in (4, 7):                     # marcas de la plancha
+        px[x, 4] = dark
+        px[x + 1, 3] = dark
+    return outline(img)
+
+
+def filling_chorizo():
+    return filling_sausage(rgba("#C8443A"), rgba("#7E2219"), rgba("#F07A6A"))
+
+
+def filling_chorizo_tableno():
+    return filling_sausage(rgba("#8E2B22"), rgba("#4E120D"), rgba("#C24A3E"))
+
+
+def filling_chuleta():
+    img = Image.new("RGBA", (12, 8), CLEAR)
+    px = img.load()
+    rows = {1: (3, 9), 2: (2, 10), 3: (1, 10), 4: (1, 10), 5: (2, 10), 6: (3, 8)}
+    base, crumb, hi = rgba("#C9813A"), rgba("#8A4F1C"), rgba("#EBB06A")
+    for y, (x0, x1) in rows.items():
+        for x in range(x0, x1 + 1):
+            px[x, y] = crumb if (x + y) % 3 == 0 else base
+    for x in (3, 4, 5, 6):
+        px[x, 2] = hi
+    return outline(img)
+
+
+# ---------------------------------------------------------------------------
 # Interfaz (bordes suaves, fuera del estilo pixel, como pide el GDD para los anillos)
 # ---------------------------------------------------------------------------
 
@@ -509,9 +811,11 @@ def white():
 
 PIXEL = {
     "floor": floor, "wall": wall, "street": street,
-    "st_kneading": st_kneading, "st_shaping": st_shaping, "st_fermenter": st_fermenter,
-    "st_oven": st_oven, "st_sink": st_sink, "st_phone": st_phone, "st_trash": st_trash,
-    "st_vitrina": st_vitrina, "st_counter": st_counter,
+    "st_kneading": st_kneading, "st_matcha": st_matcha, "st_board": st_board, "st_fermenter": st_fermenter,
+    "st_oven": st_oven, "st_griddle": st_griddle, "st_sink": st_sink, "st_phone": st_phone, "st_trash": st_trash,
+    "st_vitrina": st_vitrina, "st_counter": st_counter, "shelf": shelf,
+    "filling_chorizo": filling_chorizo, "filling_chuleta": filling_chuleta,
+    "filling_chorizo_tableno": filling_chorizo_tableno,
     "baker": baker, "customer": customer, "crown": crown,
     "dough": dough, "dough_fermented": dough_fermented, "dough_spoiled": dough_spoiled,
     "tray": tray, "tray_buns": tray_buns, "bread": bread, "bag": bag,
@@ -536,10 +840,30 @@ def generate():
     sprites = {}
     for name, make in PIXEL.items():
         sprites[name] = save(make(), "Pixel", name)
+    for name, make in BREADS.items():
+        sprites[name] = save(make(), "Pixel", name)
     for name, make in UI.items():
         sprites[name] = save(make(), "UI", name)
+    # El sprite viejo de la mesa de moldeado por receta ya no se usa.
+    old = os.path.join(OUT, "Pixel", "st_shaping.png")
+    if os.path.exists(old):
+        os.remove(old)
+        if os.path.exists(old + ".meta"):
+            os.remove(old + ".meta")
     print("sprites:", len(sprites), "->", OUT)
     return sprites
+
+
+def bread_sheet(sprites, path, scale=8):
+    """Hoja de contacto de los panes, para revisarlos de cerca."""
+    names = list(BREADS.keys())
+    cols = 6
+    rows = (len(names) + cols - 1) // cols
+    sheet = Image.new("RGBA", (cols * 20, rows * 20), rgba("#FDF6E3"))
+    for i, name in enumerate(names):
+        sheet.alpha_composite(sprites[name], ((i % cols) * 20 + 2, (i // cols) * 20 + 2))
+    sheet.resize((sheet.width * scale, sheet.height * scale), Image.NEAREST).save(path)
+    print("hoja de panes:", path)
 
 
 def tint(img, hex_color):
@@ -571,26 +895,32 @@ def preview(sprites, path, scale=3):
     tile("floor", 0, 74, 180, 244)
     tile("street", 0, 244, 180, 320)
 
-    put("sign", 64, 26)
+    # Misma distribución que KitchenLayout.CreateDefault.
+    put("sign", 4, 28)
     put("st_kneading", 30, 46)
-    for i in range(5):
-        put("st_shaping", 62 + 16 * i, 46)
+    put("st_matcha", 58, 46)
+    put("shelf", 76, 43)
+    for i, bread_name in enumerate(["bread_shokupan", "bread_tamago", "bread_canela", "bread_shoripan"]):
+        put("st_board", 76 + 16 * i, 46)
+        put(bread_name, 76 + 16 * i, 28)
     put("st_fermenter", 6, 98)
     put("st_sink", 6, 138)
     put("st_phone", 6, 180)
-    put("st_oven", 150, 98)
-    put("st_trash", 150, 146)
-    put("st_vitrina", 30, 226)
+    put("st_griddle", 150, 96)
+    put("filling_chorizo", 156, 99)
+    put("st_oven", 150, 128)
+    put("st_trash", 150, 168)
+    put("st_vitrina", 8, 226)
     put("st_counter", 108, 226)
     put("noren", 58, 304)
 
-    for i, color in enumerate(["#F2C078", "#F2C078", "#FFE066", "#C9773A", "#F2C078", "#FFE066"]):
-        put("bread", 34 + (i % 8) * 8, 228 + (i // 8) * 7, color)
+    for i, bread_name in enumerate(["bread_shokupan", "bread_tamago", "bread_canela", "bread_queso", "bread_matcha"]):
+        put(bread_name, 12 + i * 18, 227)
 
     put("baker", 90 - 8, 150 - 31)
-    for i, (x, color) in enumerate([(39, "#BFE3FF"), (73, "#FFD0D0"), (107, "#D8F5C8"), (141, "#F5E1FF")]):
-        put("customer", x - 8, 300 - 31, color)
-    put("crown", 107 - 6, 300 - 39)
+    for i, (x, color) in enumerate([(22, "#BFE3FF"), (67, "#FFD0D0"), (112, "#D8F5C8"), (157, "#F5E1FF")]):
+        put("customer", x - 8, 314 - 31, color)
+    put("crown", 112 - 6, 314 - 39)
 
     big = screen.resize((180 * scale, 320 * scale), Image.NEAREST)
     big.save(path)
@@ -601,3 +931,5 @@ if __name__ == "__main__":
     made = generate()
     if "--preview" in sys.argv:
         preview(made, sys.argv[sys.argv.index("--preview") + 1])
+    if "--sheet" in sys.argv:
+        bread_sheet(made, sys.argv[sys.argv.index("--sheet") + 1])

@@ -21,7 +21,11 @@ namespace ShokuPan.Game
                 case BlockReason.NeedDough: return "Trae masa fermentada";
                 case BlockReason.NothingToBuy: return "No falta nada";
                 case BlockReason.NoCredit: return "Sin crédito";
-                case BlockReason.RecipeLocked: return "Receta bloqueada";
+                case BlockReason.RecipeLocked: return "Esta mesa llega más adelante";
+                case BlockReason.NeedGriddleFilling: return "Primero el relleno de la plancha";
+                case BlockReason.NoDoughIngredient: return "Falta matcha: llama al proveedor";
+                case BlockReason.DepositFull: return "La mesa ya tiene relleno de sobra";
+                case BlockReason.WrongDough: return "La masa de matcha va a la mesa de Panes";
                 default: return "";
             }
         }
@@ -50,6 +54,11 @@ namespace ShokuPan.Game
                 case AdviceKind.Phone: return "Llama al proveedor (cuesta el doble)";
                 case AdviceKind.CloseRegister: return "Párate en la caja para cerrar el día";
                 case AdviceKind.WaitCustomers: return "Espera a los clientes";
+                case AdviceKind.KneadMatcha: return "Amasa en el puesto de matcha";
+                case AdviceKind.GriddleStart: return "Pon el relleno en la plancha";
+                case AdviceKind.GriddleWait: return "Se cocina solo: espera el verde";
+                case AdviceKind.GriddleTake: return "¡Saca el relleno antes de que se queme!";
+                case AdviceKind.DepositFilling: return "Deja el relleno en la mesa de la Plancha";
                 default: return "";
             }
         }
@@ -104,11 +113,16 @@ namespace ShokuPan.Game
                 case NewsKind.NewRecipe:
                     RecipeDef recipe = config.GetRecipe(news.recipeId);
                     if (recipe == null) return "";
-                    IngredientDef filling = config.GetIngredient(recipe.fillingId);
-                    string text = recipe.origin + "\nPrecio: " + Coins(recipe.price);
-                    text += filling != null
-                        ? "\nGasta: " + filling.name + " (al moldear)"
-                        : "\nSolo lleva masa";
+                    string text = recipe.origin + " · Precio: " + Coins(recipe.price);
+                    if (!string.IsNullOrEmpty(recipe.howTo))
+                    {
+                        text += "\n" + recipe.howTo;
+                    }
+                    else
+                    {
+                        IngredientDef filling = config.GetIngredient(recipe.fillingId);
+                        text += filling != null ? "\nGasta: " + filling.name + " (al moldear)" : "\nSolo lleva masa";
+                    }
                     return text + "\nEl primer cliente que la pida te espera sin límite.";
 
                 case NewsKind.Vip:

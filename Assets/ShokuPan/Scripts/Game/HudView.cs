@@ -267,14 +267,20 @@ namespace ShokuPan.Game
                 stockIds.Clear();
                 stockShown.Clear();
 
+                // Con muchos ingredientes (hasta 10 el día 19) la fila se aprieta para caber en la barra.
                 List<IngredientDef> list = sim.ShopIngredients();
+                float room = stockRow.rect.width > 1f ? stockRow.rect.width : 190f;
+                float step = list.Count > 0 ? Mathf.Min(36f, room / list.Count) : 36f;
+                bool compact = step < 30f;
+                float iconSize = compact ? 12f : 15f;
+                float fontSize = compact ? 10f : 12f;
                 for (int i = 0; i < list.Count; i++)
                 {
-                    float x = i * 36f;
+                    float x = i * step;
                     Image icon = UiFactory.Image("Icono", stockRow, art.Get("sack"), Palette.FromHex(list[i].colorHex, Color.white));
-                    UiFactory.Place((RectTransform)icon.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x, 0f), new Vector2(15f, 16f));
-                    TextMeshProUGUI text = UiFactory.Text("Cantidad", stockRow, "0", 12f, Palette.Cream, TextAlignmentOptions.Left, FontStyles.Bold);
-                    UiFactory.Place(text.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x + 17f, 0f), new Vector2(18f, 16f));
+                    UiFactory.Place((RectTransform)icon.transform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x, 0f), new Vector2(iconSize, iconSize + 1f));
+                    TextMeshProUGUI text = UiFactory.Text("Cantidad", stockRow, "0", fontSize, Palette.Cream, TextAlignmentOptions.Left, FontStyles.Bold);
+                    UiFactory.Place(text.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(x + iconSize + 1f, 0f), new Vector2(18f, 16f));
                     stockTexts.Add(text);
                     stockIds.Add(list[i].id);
                     stockShown.Add(-1);

@@ -17,7 +17,7 @@ namespace ShokuPan.Core
     [Serializable]
     public class SaveState
     {
-        public int version = 1;
+        public int version = 2;
         /// <summary>Día que se está jugando o que toca jugar.</summary>
         public int day = 1;
         /// <summary>Puede ser negativo: es el fiado.</summary>
@@ -31,6 +31,8 @@ namespace ShokuPan.Core
         public List<string> upgrades = new List<string>();
         public List<string> skills = new List<string>();
         public List<string> seenNews = new List<string>();
+        /// <summary>Estaciones nuevas que ya se usaron una vez (la flecha deja de guiarlas).</summary>
+        public List<string> usedStations = new List<string>();
         public List<int> starsPerDay = new List<int>();
         /// <summary>Fallos seguidos en el día actual.</summary>
         public int failStreak;
@@ -72,6 +74,7 @@ namespace ShokuPan.Core
             c.upgrades.AddRange(upgrades);
             c.skills.AddRange(skills);
             c.seenNews.AddRange(seenNews);
+            if (usedStations != null) c.usedStations.AddRange(usedStations);
             c.starsPerDay.AddRange(starsPerDay);
             c.failStreak = failStreak;
             c.pendingShop = pendingShop;
@@ -98,22 +101,32 @@ namespace ShokuPan.Core
 
     public enum ItemKind
     {
-        Dough = 1,           // masa recién amasada
+        Dough = 1,           // masa recién amasada (normal o especial)
         FermentedDough = 2,
         SpoiledDough = 3,    // sobrefermentada
         RawTray = 4,         // bandeja moldeada, sin hornear
         BakedTray = 5,
         BurntTray = 6,
-        Order = 7            // pedido armado para un cliente
+        Order = 7,           // pedido armado para un cliente
+        CookedFilling = 8,   // relleno de la plancha (cocinándose o listo para llevar a su mesa)
+        BurntFilling = 9     // relleno quemado en la plancha
     }
 
     /// <summary>Lo que el panadero carga o lo que hay dentro de una estación.</summary>
     public class Item
     {
         public ItemKind kind;
+        /// <summary>Bandeja: receta principal. Relleno de la plancha: receta a la que va.</summary>
         public string recipeId;
-        /// <summary>Panes en la bandeja.</summary>
+        /// <summary>Panes de la receta principal en la bandeja.</summary>
         public int count;
+        /// <summary>Bandeja: receta de las porciones que sobran (las 2 del familiar salen como Shokupan).</summary>
+        public string sideRecipeId;
+        public int sideCount;
+        /// <summary>Masa: vacío = normal; si no, la masa especial (matcha).</summary>
+        public string doughId = "";
+        /// <summary>Relleno de la plancha: ingrediente.</summary>
+        public string fillingId;
         /// <summary>Recetas de un pedido (solo ItemKind.Order).</summary>
         public List<string> orderItems;
         public int customerId = -1;
@@ -123,16 +136,54 @@ namespace ShokuPan.Core
             get { return kind == ItemKind.RawTray || kind == ItemKind.BakedTray || kind == ItemKind.BurntTray; }
         }
 
-        public bool IsSpoiled
+        public bool IsDough
         {
-            get { return kind == ItemKind.SpoiledDough || kind == ItemKind.BurntTray; }
+            get { return kind == ItemKind.Dough || kind == ItemKind.FermentedDough || kind == ItemKind.SpoiledDough; }
         }
 
-        public static Item Dough() { return new Item { kind = ItemKind.Dough }; }
+        public bool IsFilling
+        {
+            get { return kind == ItemKind.CookedFilling || kind == ItemKind.BurntFilling; }
+        }
+
+        public bool IsSpoiled
+        {
+            get { return kind == ItemKind.SpoiledDough || kind == ItemKind.BurntTray || kind == ItemKind.BurntFilling; }
+        }
+
+        /// <summary>Panes de una receta en la bandeja, sumando lo principal y lo que sobra.</summary>
+        public int BreadsOf(string recipe)
+        {
+            int n = 0;
+            if (recipeId == recipe) n += count;
+            if (sideRecipeId == recipe) n += sideCount;
+            return n;
+        }
+
+        public static Item Dough() { return Dough(""); }
+
+        public static Item Dough(string doughId)
+        {
+            return new Item { kind = ItemKind.Dough, doughId = doughId ?? "" };
+        }
 
         public static Item RawTray(string recipeId, int count)
         {
             return new Item { kind = ItemKind.RawTray, recipeId = recipeId, count = count };
+        }
+
+        public static Item RawTray(string recipeId, int count, string sideRecipeId, int sideCount)
+        {
+            return new Item
+            {
+                kind = ItemKind.RawTray, recipeId = recipeId, count = count,
+                sideRecipeId = sideCount > 0 ? sideRecipeId : null, sideCount = Math.Max(0, sideCount)
+            };
+        }
+
+        public static Item CookedFilling(string fillingId, string recipeId)
+        {
+            return new Item { kind = ItemKind.CookedFilling, fillingId = fillingId, recipeId = recipeId, count = 1 };
         }
 
         public static Item Order(List<string> items, int customerId)
@@ -219,6 +270,10 @@ namespace ShokuPan.Core
         public StationPlacement place;
         public StationDef def;
         public List<SlotState> slots = new List<SlotState>();
+        /// <summary>Mesa de moldeado: rellenos de la plancha que esperan a la masa.</summary>
+        public List<Item> deposits = new List<Item>();
+        /// <summary>La estación ya está en la panadería (el puesto de matcha y la plancha llegan después).</summary>
+        public bool unlocked = true;
         /// <summary>El panadero está trabajando aquí en este instante (para animar).</summary>
         public bool playerWorking;
 
@@ -290,7 +345,11 @@ namespace ShokuPan.Core
         NeedDough = 11,
         NothingToBuy = 12,
         NoCredit = 13,
-        RecipeLocked = 14
+        RecipeLocked = 14,
+        NeedGriddleFilling = 15,   // la mesa de la plancha necesita primero el relleno cocinado
+        NoDoughIngredient = 16,    // falta el ingrediente de la masa especial (matcha)
+        DepositFull = 17,          // la mesa ya tiene todos los rellenos que caben
+        WrongDough = 18            // la masa de matcha solo sirve en la mesa de Panes
     }
 
     public class PlayerState
@@ -383,7 +442,8 @@ namespace ShokuPan.Core
         DayPassed = 16,
         DayFailed = 17,
         DayStarted = 18,
-        BreadDiscarded = 19
+        BreadDiscarded = 19,
+        FillingDeposited = 20
     }
 
     /// <summary>Lo que acaba de pasar, para que la vista ponga sonido y efectos.</summary>

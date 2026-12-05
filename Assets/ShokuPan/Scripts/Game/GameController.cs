@@ -80,7 +80,10 @@ namespace ShokuPan.Game
                 seed = TestOverrides.seed;
             }
 
-            GameConfig config = data != null ? data.config : GameConfig.CreateDefault();
+            GameConfig config = data != null && !data.IsOutdated ? data.config : GameConfig.CreateDefault();
+            if (data != null && data.IsOutdated)
+                Debug.LogWarning("[ShokuPan] GameData es de una versión anterior; se usan las tablas por defecto. "
+                                 + "Corre ShokuPan > Regenerar escena del prototipo para actualizarlo.", data);
             KitchenLayout kitchenLayout = layout != null ? layout.Build() : KitchenLayout.CreateDefault();
 
             SaveStore.SaveFile file = ignoreSave ? null : SaveStore.Load();
@@ -181,10 +184,17 @@ namespace ShokuPan.Game
             switch (news.kind)
             {
                 case NewsKind.NewRecipe:
+                {
+                    // El pan de la receta, grande: así se reconoce después en la vitrina y en los pedidos.
                     RecipeDef recipe = Sim.Config.GetRecipe(news.recipeId);
-                    icon = art.Get("bread");
-                    color = Palette.FromHex(recipe != null ? recipe.colorHex : null, Palette.Gold);
+                    icon = art.Bread(news.recipeId);
+                    if (icon == null)
+                    {
+                        icon = art.Get("bread");
+                        color = Palette.FromHex(recipe != null ? recipe.colorHex : null, Palette.Gold);
+                    }
                     break;
+                }
                 case NewsKind.Vip:
                     icon = art.Get("crown");
                     break;

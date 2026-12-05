@@ -96,12 +96,56 @@ namespace ShokuPan.Tests
             return Carried != null && Carried.kind == kind;
         }
 
-        /// <summary>Amasa hasta tener la masa en la mano.</summary>
-        public void Knead()
+        /// <summary>Amasa hasta tener la masa en la mano (puesto 0 = masa normal, 1 = matcha).</summary>
+        public void Knead(int puesto = 0)
         {
-            WalkTo(StationType.Kneading);
+            WalkTo(StationType.Kneading, puesto);
             if (!StandUntil(delegate { return HasCarried(ItemKind.Dough); }, 12f))
                 throw new InvalidOperationException("No salió la masa: " + Sim.Player.block);
+        }
+
+        /// <summary>Amasa y fermenta hasta tener la masa fermentada en la mano.</summary>
+        public void FermentToHand(int puesto = 0)
+        {
+            Knead(puesto);
+            WalkTo(StationType.Fermenter);
+            if (!StandUntil(delegate { return HasCarried(ItemKind.FermentedDough); }, 20f))
+                throw new InvalidOperationException("No fermentó: " + Sim.Player.block);
+        }
+
+        /// <summary>Moldea en la mesa de esa familia hasta tener la bandeja en la mano.</summary>
+        public void ShapeAt(int board)
+        {
+            WalkTo(StationType.Shaping, board);
+            if (!StandUntil(delegate { return HasCarried(ItemKind.RawTray); }, 10f))
+                throw new InvalidOperationException("No se moldeó: " + Sim.Player.block);
+        }
+
+        /// <summary>Hornea la bandeja que se carga y la deja en la vitrina.</summary>
+        public void BakeCarriedAndStock()
+        {
+            WalkTo(StationType.Oven);
+            if (!StandUntil(delegate { return HasCarried(ItemKind.BakedTray); }, 20f))
+                throw new InvalidOperationException("No se horneó: " + Sim.Player.block);
+            WalkTo(StationType.Vitrina);
+            if (!StandUntil(delegate { return Carried == null; }, 3f))
+                throw new InvalidOperationException("No entró a la vitrina: " + Sim.Player.block);
+        }
+
+        /// <summary>Pone en la fila a un cliente con ese pedido y paciencia de sobra (sirve en la preparación).</summary>
+        public Customer AddCustomer(params string[] order)
+        {
+            var c = new Customer
+            {
+                id = 9000 + Sim.Queue.Count,
+                patienceMax = 999f,
+                patience = 999f,
+                status = CustomerStatus.Waiting,
+                slot = Sim.Queue.Count
+            };
+            c.order.AddRange(order);
+            Sim.Queue.Add(c);
+            return c;
         }
 
         /// <summary>Recorre la cadena completa y deja los panes en la vitrina.</summary>

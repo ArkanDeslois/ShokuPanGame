@@ -25,6 +25,14 @@ namespace ShokuPan.Game
 
         public Sprite Get(string name)
         {
+            Sprite sprite = TryGet(name);
+            if (sprite == null && warned.Add(name)) Debug.LogWarning("ArtLibrary: falta el sprite '" + name + "'", this);
+            return sprite;
+        }
+
+        /// <summary>Como Get, pero sin avisar si falta (para arte opcional, como el pan de una receta nueva).</summary>
+        public Sprite TryGet(string name)
+        {
             if (map == null)
             {
                 map = new Dictionary<string, Sprite>();
@@ -33,9 +41,19 @@ namespace ShokuPan.Game
             }
 
             Sprite sprite;
-            if (map.TryGetValue(name, out sprite) && sprite != null) return sprite;
-            if (warned.Add(name)) Debug.LogWarning("ArtLibrary: falta el sprite '" + name + "'", this);
-            return null;
+            return name != null && map.TryGetValue(name, out sprite) ? sprite : null;
+        }
+
+        /// <summary>Pan de la receta; si no tiene arte propio, null (se usa el pan genérico teñido).</summary>
+        public Sprite Bread(string recipeId)
+        {
+            return string.IsNullOrEmpty(recipeId) ? null : TryGet("bread_" + recipeId);
+        }
+
+        /// <summary>Relleno cocido de la plancha; si no tiene arte propio, el chorizo.</summary>
+        public Sprite Filling(string fillingId)
+        {
+            return TryGet("filling_" + fillingId) ?? TryGet("filling_chorizo");
         }
 
         public void Set(string name, Sprite sprite)

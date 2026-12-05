@@ -17,10 +17,14 @@ namespace ShokuPan.Game
         public const float UiScale = 32f;
 
         const int OrderStation = 10;
+        const int OrderSign = 12;
         const int OrderPlayer = 40;
         const int OrderCounterFront = 60;
         const int OrderCustomer = 70;
         const int OrderFx = 200;
+
+        /// <summary>Cuánto sube el letrero del puesto de moldeado sobre el centro del mueble (24 px).</summary>
+        const float SignHeight = 1.5f;
 
         [Header("Escena")]
         public Transform playerRoot;
@@ -41,13 +45,15 @@ namespace ShokuPan.Game
         readonly Dictionary<int, CustomerVisual> customers = new Dictionary<int, CustomerVisual>();
         readonly List<int> gone = new List<int>();
         readonly List<Fx> effects = new List<Fx>();
-        readonly List<SpriteRenderer> breads = new List<SpriteRenderer>();
-        readonly Dictionary<string, Color> recipeColors = new Dictionary<string, Color>();
-        readonly List<Color> breadColors = new List<Color>();
+        readonly List<VitrinaGroup> groups = new List<VitrinaGroup>();
+        readonly List<KeyValuePair<string, int>> vitrinaContents = new List<KeyValuePair<string, int>>();
+        readonly Dictionary<string, Color> colors = new Dictionary<string, Color>();
 
         StationVisual vitrina;
         SpriteRenderer carriedItem;
         SpriteRenderer carriedBuns;
+        SpriteRenderer carriedFood;
+        SpriteRenderer carriedSide;
         readonly List<SpriteRenderer> carriedIcons = new List<SpriteRenderer>();
         SpriteRenderer arrow;
         Image hintBack;
@@ -64,8 +70,10 @@ namespace ShokuPan.Game
         {
             public Vector2 offset;
             public RingView ring;
-            public SpriteRenderer item;
-            public SpriteRenderer buns;
+            public SpriteRenderer item;   // masa, bandeja o relleno
+            public SpriteRenderer buns;   // bollos crudos sobre la bandeja
+            public SpriteRenderer food;   // el pan de la receta, ya horneado
+            public SpriteRenderer side;   // lo que sobró del molde familiar
             public SpriteRenderer smoke;
         }
 
@@ -77,8 +85,19 @@ namespace ShokuPan.Game
             public readonly List<SlotVisual> slots = new List<SlotVisual>();
             public SpriteRenderer highlight;
             public SpriteRenderer icon;
+            public SpriteRenderer sign;
+            public readonly List<SpriteRenderer> deposits = new List<SpriteRenderer>();
             public TextMeshProUGUI label;
             public int shownNumber = int.MinValue;
+            public bool hidesWhenLocked;
+        }
+
+        class VitrinaGroup
+        {
+            public SpriteRenderer back;
+            public SpriteRenderer front;
+            public TextMeshProUGUI count;
+            public int shownCount = -1;
         }
 
         class CustomerVisual
@@ -88,7 +107,7 @@ namespace ShokuPan.Game
             public SpriteRenderer crown;
             public RectTransform ui;
             public Image bubble;
-            public readonly List<Image> icons = new List<Image>();
+            public float bubbleY;
             public Image barBack;
             public Image barFill;
             public Vector2 pos;
@@ -132,6 +151,8 @@ namespace ShokuPan.Game
                 visual.view = views[i];
                 visual.index = i;
                 visual.center = views[i].transform.position;
+                visual.hidesWhenLocked = views[i].type == StationType.Griddle
+                                         || (views[i].type == StationType.Kneading && views[i].index > 0);
                 BuildStation(visual);
                 stations.Add(visual);
                 if (views[i].type == StationType.Vitrina) vitrina = visual;
@@ -160,9 +181,9 @@ namespace ShokuPan.Game
             switch (view.type)
             {
                 case StationType.Shaping:
-                    s.icon = NewSprite("Receta", view.transform, "bread", OrderOf(view.type) + 2, false);
-                    s.icon.transform.localPosition = new Vector3(0f, 0.56f, 0f);
-                    s.icon.transform.localScale = new Vector3(0.7f, 0.7f, 1f);
+                    // El pan que va a hacer la mesa, en la repisa de la pared.
+                    s.sign = NewSprite("Letrero", view.transform, "bread", OrderSign, true);
+                    s.sign.transform.localPosition = new Vector3(0f, SignHeight, 0f);
                     break;
 
                 case StationType.Phone:
@@ -170,6 +191,13 @@ namespace ShokuPan.Game
                     s.icon.transform.localPosition = new Vector3(-0.2f, view.bodySize.y * 0.5f + 0.45f, 0f);
                     s.icon.enabled = false;
                     s.label = NewLabel("Precio", 12f, Palette.Cream);
+                    break;
+
+                case StationType.Griddle:
+                    // Sin menús: la plancha muestra qué relleno va a cocinar.
+                    s.icon = NewSprite("Siguiente", view.transform, "filling_chorizo", OrderFx, false);
+                    s.icon.transform.localPosition = new Vector3(-1.1f, view.bodySize.y * 0.5f + 0.2f, 0f);
+                    s.icon.enabled = false;
                     break;
 
                 case StationType.Sink:
@@ -194,13 +222,18 @@ namespace ShokuPan.Game
 
             carriedItem = NewSprite("Objeto", holder, "dough", OrderPlayer + 2, true);
             carriedBuns = NewSprite("Bollos", holder, "tray_buns", OrderPlayer + 3, true);
+            carriedSide = NewSprite("Sobra", holder, "bread", OrderPlayer + 3, true);
+            carriedSide.transform.localPosition = new Vector3(0.35f, 0.35f, 0f);
+            carriedFood = NewSprite("Pan", holder, "bread", OrderPlayer + 4, true);
+            carriedFood.transform.localPosition = new Vector3(0f, 0.3f, 0f);
             carriedItem.enabled = false;
             carriedBuns.enabled = false;
+            carriedSide.enabled = false;
+            carriedFood.enabled = false;
 
             for (int i = 0; i < 3; i++)
             {
-                SpriteRenderer icon = NewSprite("Pan" + i, holder, "bread", OrderPlayer + 4, true);
-                icon.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
+                SpriteRenderer icon = NewSprite("Pedido" + i, holder, "bread", OrderPlayer + 5 + i, true);
                 icon.enabled = false;
                 carriedIcons.Add(icon);
             }
@@ -240,8 +273,19 @@ namespace ShokuPan.Game
             {
                 StationVisual s = stations[i];
                 StationState state = sim.Stations[i];
-                EnsureSlots(s, state.slots.Count);
 
+                // El puesto de matcha y la plancha aparecen el día que llegan.
+                if (s.hidesWhenLocked)
+                {
+                    if (s.view.gameObject.activeSelf != state.unlocked) s.view.gameObject.SetActive(state.unlocked);
+                    if (!state.unlocked)
+                    {
+                        for (int k = 0; k < s.slots.Count; k++) s.slots[k].ring.Hide();
+                        continue;
+                    }
+                }
+
+                EnsureSlots(s, state.slots.Count);
                 for (int k = 0; k < s.slots.Count; k++)
                 {
                     SlotVisual slot = s.slots[k];
@@ -253,7 +297,7 @@ namespace ShokuPan.Game
                         continue;
                     }
                     slot.ring.Show(slotState.ring, slotState.Fraction, time);
-                    ShowItem(s, slot, slotState);
+                    ShowItem(s, slot, slotState, time);
                 }
 
                 // Resalte de la estación frente a la que está el panadero.
@@ -272,15 +316,21 @@ namespace ShokuPan.Game
 
             for (int k = 0; k < s.slots.Count; k++)
             {
-                s.slots[k].ring.Destroy();
-                if (s.slots[k].item != null) Destroy(s.slots[k].item.gameObject);
-                if (s.slots[k].buns != null) Destroy(s.slots[k].buns.gameObject);
-                if (s.slots[k].smoke != null) Destroy(s.slots[k].smoke.gameObject);
+                SlotVisual old = s.slots[k];
+                old.ring.Destroy();
+                DestroySprite(old.item);
+                DestroySprite(old.buns);
+                DestroySprite(old.food);
+                DestroySprite(old.side);
+                DestroySprite(old.smoke);
             }
             s.slots.Clear();
 
             StationType type = s.view.type;
             int order = OrderOf(type) + 1;
+            bool holdsItems = type == StationType.Kneading || type == StationType.Fermenter || type == StationType.Shaping
+                              || type == StationType.Oven || type == StationType.Griddle;
+
             for (int k = 0; k < count; k++)
             {
                 var slot = new SlotVisual();
@@ -288,15 +338,19 @@ namespace ShokuPan.Game
                 slot.ring = new RingView(worldUi, art.Get("ring"), art.Get("ring_back"), count > 1 ? 24f : 28f);
                 slot.ring.SetWorldPosition(s.center + slot.offset);
 
-                if (type == StationType.Kneading || type == StationType.Fermenter || type == StationType.Shaping
-                    || type == StationType.Oven || type == StationType.Griddle)
+                if (holdsItems)
                 {
-                    slot.item = NewSprite("Contenido" + k, s.view.transform, "dough", order, true);
+                    Transform parent = s.view.transform;
+                    slot.item = NewSprite("Contenido" + k, parent, "dough", order, true);
                     slot.item.transform.localPosition = slot.offset;
-                    slot.buns = NewSprite("Bollos" + k, s.view.transform, "tray_buns", order + 1, true);
+                    slot.buns = NewSprite("Bollos" + k, parent, "tray_buns", order + 1, true);
                     slot.buns.transform.localPosition = slot.offset;
-                    slot.smoke = NewSprite("Humo" + k, s.view.transform, "smoke", OrderFx, false);
-                    slot.smoke.transform.localPosition = slot.offset + new Vector2(0f, 0.45f);
+                    slot.side = NewSprite("Sobra" + k, parent, "bread", order + 1, true);
+                    slot.side.transform.localPosition = slot.offset + new Vector2(0.3f, 0.3f);
+                    slot.food = NewSprite("Pan" + k, parent, "bread", order + 2, true);
+                    slot.food.transform.localPosition = slot.offset + new Vector2(0f, 0.22f);
+                    slot.smoke = NewSprite("Humo" + k, parent, "smoke", OrderFx, false);
+                    slot.smoke.transform.localPosition = slot.offset + new Vector2(0f, 0.5f);
                     HideItem(slot);
                 }
                 s.slots.Add(slot);
@@ -309,9 +363,10 @@ namespace ShokuPan.Game
             {
                 case StationType.Kneading: return new Vector2(0f, 0.25f);
                 case StationType.Shaping: return new Vector2(0f, 0.06f);
+                case StationType.Griddle:
+                    return count <= 1 ? new Vector2(0f, 0.2f) : new Vector2(slot == 0 ? -0.32f : 0.32f, 0.2f);
                 case StationType.Fermenter:
                 case StationType.Oven:
-                case StationType.Griddle:
                     return count <= 1 ? new Vector2(0f, 0.1f) : new Vector2(0f, 0.45f - slot * 0.8f);
                 case StationType.Counter: return new Vector2(0.55f, 0.1f);
                 default: return Vector2.zero;
@@ -322,10 +377,12 @@ namespace ShokuPan.Game
         {
             if (slot.item != null) slot.item.enabled = false;
             if (slot.buns != null) slot.buns.enabled = false;
+            if (slot.food != null) slot.food.enabled = false;
+            if (slot.side != null) slot.side.enabled = false;
             if (slot.smoke != null) slot.smoke.enabled = false;
         }
 
-        void ShowItem(StationVisual s, SlotVisual slot, SlotState state)
+        void ShowItem(StationVisual s, SlotVisual slot, SlotState state, float time)
         {
             if (slot.item == null) return;
             Item item = state.content;
@@ -335,44 +392,87 @@ namespace ShokuPan.Game
                 return;
             }
 
-            slot.item.enabled = true;
             slot.smoke.enabled = state.ring == RingState.Spoiled;
             if (slot.smoke.enabled)
             {
-                float puff = 1f + 0.15f * Mathf.Sin(Time.time * 5f);
+                float puff = 1f + 0.15f * Mathf.Sin(time * 5f);
                 slot.smoke.transform.localScale = new Vector3(puff, puff, 1f);
             }
 
-            if (item.IsTray)
-            {
-                slot.item.sprite = art.Get("tray");
-                slot.item.transform.localScale = Vector3.one;
-                slot.buns.enabled = true;
+            if (item.IsTray) ShowTray(slot, item, s.view.type, state);
+            else if (item.IsFilling) ShowFilling(slot, item, state, time);
+            else ShowDough(slot, item, s.view.type, state);
+        }
 
+        /// <summary>Bandeja: bollos crudos mientras se moldea u hornea; el pan de la receta cuando sale del horno.</summary>
+        void ShowTray(SlotVisual slot, Item item, StationType type, SlotState state)
+        {
+            slot.item.enabled = true;
+            slot.item.sprite = art.Get("tray");
+            slot.item.color = Color.white;
+            slot.item.transform.localScale = Vector3.one;
+
+            bool baking = (type == StationType.Oven || type == StationType.Griddle) && state.ring == RingState.Filling;
+            if (item.kind == ItemKind.RawTray || baking)
+            {
                 Color recipe = RecipeColor(item.recipeId);
                 Color raw = Palette.Raw(recipe);
-                Color color;
-                if (item.kind == ItemKind.BurntTray) color = Palette.Burnt;
-                else if (s.view.type == StationType.Oven || s.view.type == StationType.Griddle)
-                {
-                    // En el horno el pan se va dorando; en rojo se empieza a quemar.
-                    if (state.ring == RingState.Filling) color = Color.Lerp(raw, recipe, state.Fraction);
-                    else if (state.ring == RingState.Spoiling) color = Color.Lerp(Palette.Burnt, recipe, state.Fraction);
-                    else color = recipe;
-                }
-                else color = item.kind == ItemKind.RawTray ? raw : recipe;
-                slot.buns.color = color;
+                slot.buns.enabled = true;
+                slot.buns.color = baking ? Color.Lerp(raw, recipe, state.Fraction) : raw;
+                slot.food.enabled = false;
+                slot.side.enabled = false;
                 return;
             }
 
+            // Ya horneada: en rojo se va quemando; quemada queda casi negra.
+            Color tint = Color.white;
+            if (item.kind == ItemKind.BurntTray) tint = Palette.Burnt;
+            else if (state.ring == RingState.Spoiling) tint = Color.Lerp(Palette.Burnt, Color.white, state.Fraction);
+
             slot.buns.enabled = false;
+            ShowBread(slot.food, item.recipeId, tint);
+            slot.side.enabled = item.sideCount > 0;
+            if (slot.side.enabled) ShowBread(slot.side, item.sideRecipeId, tint * 0.92f);
+        }
+
+        void ShowFilling(SlotVisual slot, Item item, SlotState state, float time)
+        {
+            slot.buns.enabled = false;
+            slot.food.enabled = false;
+            slot.side.enabled = false;
+            slot.item.enabled = true;
+            slot.item.sprite = art.Filling(item.fillingId);
+
+            Color tint = Color.white;
+            float scale = 1f;
+            if (state.ring == RingState.Filling)
+            {
+                tint = Color.Lerp(new Color(1f, 0.78f, 0.78f), Color.white, state.Fraction);
+                scale = 1f + 0.05f * Mathf.Sin(time * 18f);   // chisporrotea
+            }
+            else if (state.ring == RingState.Spoiling) tint = Color.Lerp(Palette.Burnt, Color.white, state.Fraction);
+            if (item.kind == ItemKind.BurntFilling) tint = Palette.Burnt;
+
+            slot.item.color = tint;
+            slot.item.transform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        void ShowDough(SlotVisual slot, Item item, StationType type, SlotState state)
+        {
+            slot.buns.enabled = false;
+            slot.food.enabled = false;
+            slot.side.enabled = false;
+            slot.item.enabled = true;
+
             float scale = 1f;
             string sprite = "dough";
             if (item.kind == ItemKind.SpoiledDough) sprite = "dough_spoiled";
             else if (item.kind == ItemKind.FermentedDough) sprite = "dough_fermented";
-            else if (s.view.type == StationType.Kneading && state.ring == RingState.Filling) scale = 0.5f + 0.5f * state.Fraction;
-            else if (s.view.type == StationType.Fermenter && state.ring == RingState.Filling) scale = 1f + 0.2f * state.Fraction;
+            else if (type == StationType.Kneading && state.ring == RingState.Filling) scale = 0.5f + 0.5f * state.Fraction;
+            else if (type == StationType.Fermenter && state.ring == RingState.Filling) scale = 1f + 0.2f * state.Fraction;
+
             slot.item.sprite = art.Get(sprite);
+            slot.item.color = item.kind == ItemKind.SpoiledDough ? Color.white : DoughColor(item.doughId);
             slot.item.transform.localScale = new Vector3(scale, scale, 1f);
         }
 
@@ -380,15 +480,7 @@ namespace ShokuPan.Game
         {
             switch (s.view.type)
             {
-                case StationType.Shaping:
-                {
-                    bool locked;
-                    RecipeDef recipe = sim.ShapingSlotRecipe(s.view.index, out locked);
-                    s.icon.enabled = recipe != null;
-                    if (recipe != null) s.icon.color = locked ? new Color(0.2f, 0.14f, 0.1f, 0.8f) : RecipeColor(recipe.id);
-                    if (s.view.body != null) s.view.body.color = recipe == null || locked ? new Color(0.72f, 0.7f, 0.68f) : Color.white;
-                    break;
-                }
+                case StationType.Shaping: RefreshBoard(s, state); break;
 
                 case StationType.Phone:
                 {
@@ -399,6 +491,15 @@ namespace ShokuPan.Game
                     s.icon.enabled = show;
                     SetNumber(s, show ? sim.UrgentPrice(ing) : -1, "-", s.center + new Vector2(0.45f, s.view.bodySize.y * 0.5f + 0.45f));
                     if (show) s.icon.color = Palette.FromHex(ing.colorHex, Color.white);
+                    break;
+                }
+
+                case StationType.Griddle:
+                {
+                    bool near = sim.Player.station == s.index && sim.Player.carried == null;
+                    RecipeDef next = near && state.FirstSlot(RingState.Hidden) != null ? sim.NextGriddleRecipe() : null;
+                    s.icon.enabled = next != null;
+                    if (next != null) s.icon.sprite = art.Filling(next.fillingId);
                     break;
                 }
 
@@ -418,40 +519,132 @@ namespace ShokuPan.Game
             }
         }
 
+        /// <summary>
+        /// Mesa de moldeado: en la repisa se ve el pan que haría ahora con la masa que se carga (o con
+        /// masa normal); apagado si le falta el relleno. Sobre la mesa, los rellenos de la plancha que esperan.
+        /// </summary>
+        void RefreshBoard(StationVisual s, StationState state)
+        {
+            if (s.view.body != null) s.view.body.color = state.unlocked ? Color.white : new Color(0.72f, 0.7f, 0.68f);
+
+            if (!state.unlocked)
+            {
+                s.sign.enabled = false;
+                SyncDeposits(s, state);
+                return;
+            }
+
+            Item carried = sim.Player.carried;
+            string dough = carried != null && carried.kind == ItemKind.FermentedDough ? carried.doughId : "";
+            BlockReason reason;
+            RecipeDef preview = sim.PreviewShaping(s.index, dough, out reason);
+            RecipeDef shown = preview ?? FamilyFavorite(state);
+
+            s.sign.enabled = shown != null;
+            if (shown != null)
+            {
+                ShowBread(s.sign, shown.id, Color.white);
+                if (preview == null) s.sign.color = new Color(0.45f, 0.42f, 0.4f, 0.85f);   // le falta algo
+            }
+            SyncDeposits(s, state);
+        }
+
+        /// <summary>La receta que más falta de la familia de la mesa, se pueda hacer o no.</summary>
+        RecipeDef FamilyFavorite(StationState state)
+        {
+            FamilyDef family = sim.BoardFamily(state.place.index);
+            if (family == null) return null;
+            RecipeDef best = null;
+            float bestNeed = float.NegativeInfinity;
+            List<RecipeDef> recipes = sim.UnlockedToday;
+            for (int i = 0; i < recipes.Count; i++)
+            {
+                if (recipes[i].family != family.id) continue;
+                float need = sim.RecipeNeed(recipes[i]);
+                if (best == null || need > bestNeed)
+                {
+                    best = recipes[i];
+                    bestNeed = need;
+                }
+            }
+            return best;
+        }
+
+        void SyncDeposits(StationVisual s, StationState state)
+        {
+            while (s.deposits.Count < state.deposits.Count)
+            {
+                SpriteRenderer filling = NewSprite("Relleno", s.view.transform, "filling_chorizo", OrderStation + 4, true);
+                filling.transform.localPosition = new Vector3(0f, 0.42f + 0.18f * s.deposits.Count, 0f);
+                s.deposits.Add(filling);
+            }
+            for (int i = 0; i < s.deposits.Count; i++)
+            {
+                bool show = i < state.deposits.Count;
+                s.deposits[i].enabled = show;
+                if (show) s.deposits[i].sprite = art.Filling(state.deposits[i].fillingId);
+            }
+        }
+
         void RefreshVitrina()
         {
             if (vitrina == null) return;
 
-            breadColors.Clear();
-            List<RecipeDef> recipes = config.recipes;
-            for (int i = 0; i < recipes.Count; i++)
-            {
-                int count = sim.VitrinaCount(recipes[i].id);
-                for (int k = 0; k < count; k++) breadColors.Add(RecipeColor(recipes[i].id));
-            }
+            sim.VitrinaContents(vitrinaContents);
+            int n = vitrinaContents.Count;
+            while (groups.Count < n) groups.Add(CreateGroup());
 
-            int perRow = Mathf.Max(1, Mathf.CeilToInt(Mathf.Max(sim.VitrinaCapacity, breadColors.Count) / 2f));
-            float width = vitrina.view.bodySize.x - 0.5f;
-            float spacing = Mathf.Min(0.5f, width / perRow);
-            float startX = -spacing * (perRow - 1) * 0.5f;
+            float width = vitrina.view.bodySize.x - 0.6f;
+            float spacing = n > 0 ? Mathf.Min(1.25f, width / n) : 0f;
+            float startX = -spacing * (n - 1) * 0.5f;
 
-            while (breads.Count < breadColors.Count)
+            for (int i = 0; i < groups.Count; i++)
             {
-                SpriteRenderer bread = NewSprite("Pan", vitrina.view.transform, "bread", OrderCounterFront + 1, true);
-                bread.transform.localScale = new Vector3(0.8f, 0.8f, 1f);
-                breads.Add(bread);
-            }
+                VitrinaGroup g = groups[i];
+                bool visible = i < n;
+                g.front.enabled = visible;
+                if (!visible)
+                {
+                    g.back.enabled = false;
+                    if (g.count.gameObject.activeSelf) g.count.gameObject.SetActive(false);
+                    continue;
+                }
 
-            for (int i = 0; i < breads.Count; i++)
-            {
-                bool visible = i < breadColors.Count;
-                breads[i].enabled = visible;
-                if (!visible) continue;
-                int row = i / perRow;
-                int col = i % perRow;
-                breads[i].transform.localPosition = new Vector3(startX + col * spacing, 0.22f - row * 0.44f, 0f);
-                breads[i].color = breadColors[i];
+                string id = vitrinaContents[i].Key;
+                int count = vitrinaContents[i].Value;
+                float x = startX + i * spacing;
+
+                ShowBread(g.front, id, Color.white);
+                g.front.transform.localPosition = new Vector3(x, 0.05f, 0f);
+
+                // Con dos o más, se asoma otro pan detrás: se lee como una pila.
+                g.back.enabled = count >= 2;
+                if (g.back.enabled)
+                {
+                    ShowBread(g.back, id, new Color(0.82f, 0.8f, 0.78f));
+                    g.back.transform.localPosition = new Vector3(x - 0.2f, 0.17f, 0f);
+                }
+
+                if (!g.count.gameObject.activeSelf) g.count.gameObject.SetActive(true);
+                if (g.shownCount != count)
+                {
+                    g.shownCount = count;
+                    g.count.text = "×" + count;
+                }
+                g.count.rectTransform.anchoredPosition = (vitrina.center + new Vector2(x + 0.42f, -0.38f)) * UiScale;
             }
+        }
+
+        VitrinaGroup CreateGroup()
+        {
+            var g = new VitrinaGroup();
+            g.back = NewSprite("PilaAtras", vitrina.view.transform, "bread", OrderCounterFront + 1, true);
+            g.front = NewSprite("Pila", vitrina.view.transform, "bread", OrderCounterFront + 2, true);
+            g.count = NewLabel("Cuantos", 13f, Palette.Ink);
+            g.count.fontStyle = FontStyles.Bold;
+            g.count.outlineWidth = 0.25f;
+            g.count.outlineColor = new Color32(0xFF, 0xF4, 0xDC, 0xFF);
+            return g;
         }
 
         void RefreshPlayer(float time)
@@ -477,31 +670,47 @@ namespace ShokuPan.Game
         void RefreshCarried(Item item)
         {
             if (carriedItem == null) return;
+            carriedItem.enabled = false;
+            carriedBuns.enabled = false;
+            carriedFood.enabled = false;
+            carriedSide.enabled = false;
             for (int i = 0; i < carriedIcons.Count; i++) carriedIcons[i].enabled = false;
-
-            if (item == null)
-            {
-                carriedItem.enabled = false;
-                carriedBuns.enabled = false;
-                return;
-            }
+            if (item == null) return;
 
             carriedItem.enabled = true;
-            carriedBuns.enabled = item.IsTray;
+            carriedItem.color = Color.white;
 
             switch (item.kind)
             {
-                case ItemKind.Dough: carriedItem.sprite = art.Get("dough"); break;
-                case ItemKind.FermentedDough: carriedItem.sprite = art.Get("dough_fermented"); break;
-                case ItemKind.SpoiledDough: carriedItem.sprite = art.Get("dough_spoiled"); break;
+                case ItemKind.Dough:
+                case ItemKind.FermentedDough:
+                case ItemKind.SpoiledDough:
+                    carriedItem.sprite = art.Get(item.kind == ItemKind.Dough ? "dough"
+                        : item.kind == ItemKind.FermentedDough ? "dough_fermented" : "dough_spoiled");
+                    if (item.kind != ItemKind.SpoiledDough) carriedItem.color = DoughColor(item.doughId);
+                    break;
 
                 case ItemKind.RawTray:
+                    carriedItem.sprite = art.Get("tray");
+                    carriedBuns.enabled = true;
+                    carriedBuns.color = Palette.Raw(RecipeColor(item.recipeId));
+                    break;
+
                 case ItemKind.BakedTray:
                 case ItemKind.BurntTray:
+                {
                     carriedItem.sprite = art.Get("tray");
-                    Color recipe = RecipeColor(item.recipeId);
-                    carriedBuns.color = item.kind == ItemKind.BurntTray ? Palette.Burnt
-                        : item.kind == ItemKind.RawTray ? Palette.Raw(recipe) : recipe;
+                    Color tint = item.kind == ItemKind.BurntTray ? Palette.Burnt : Color.white;
+                    ShowBread(carriedFood, item.recipeId, tint);
+                    carriedSide.enabled = item.sideCount > 0;
+                    if (carriedSide.enabled) ShowBread(carriedSide, item.sideRecipeId, tint * 0.92f);
+                    break;
+                }
+
+                case ItemKind.CookedFilling:
+                case ItemKind.BurntFilling:
+                    carriedItem.sprite = art.Filling(item.fillingId);
+                    if (item.kind == ItemKind.BurntFilling) carriedItem.color = Palette.Burnt;
                     break;
 
                 case ItemKind.Order:
@@ -509,9 +718,8 @@ namespace ShokuPan.Game
                     int count = Mathf.Min(carriedIcons.Count, item.orderItems.Count);
                     for (int i = 0; i < count; i++)
                     {
-                        carriedIcons[i].enabled = true;
-                        carriedIcons[i].color = RecipeColor(item.orderItems[i]);
-                        carriedIcons[i].transform.localPosition = new Vector3((i - (count - 1) * 0.5f) * 0.5f, 0.65f, 0f);
+                        ShowBread(carriedIcons[i], item.orderItems[i], Color.white);
+                        carriedIcons[i].transform.localPosition = new Vector3((i - (count - 1) * 0.5f) * 0.6f, 0.85f, 0f);
                     }
                     break;
             }
@@ -595,24 +803,36 @@ namespace ShokuPan.Game
             }
 
             v.ui = UiFactory.Rect("Cliente " + c.id, worldUi);
-            UiFactory.Place(v.ui, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), v.pos * UiScale, new Vector2(60f, 110f));
+            UiFactory.Place(v.ui, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), v.pos * UiScale, new Vector2(80f, 150f));
 
-            // Pedido: un pan por artículo, teñido con el color de la receta.
+            // Pedido: el pan de cada artículo, grande y de dos en dos para que se lea de un vistazo.
+            const float icon = 30f;
             int items = c.order.Count;
+            int cols = Mathf.Min(2, items);
+            int rows = (items + 1) / 2;
+            v.bubbleY = 70f;
             v.bubble = UiFactory.Image("Pedido", v.ui, art.Get("bubble"), c.vip ? Palette.Gold : Palette.Paper, true);
             UiFactory.Place((RectTransform)v.bubble.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                            new Vector2(0f, 74f), new Vector2(10f + items * 18f, 24f));
+                            new Vector2(0f, v.bubbleY), new Vector2(8f + cols * icon, 6f + rows * icon));
             for (int i = 0; i < items; i++)
             {
-                Image icon = UiFactory.Image("Pan" + i, v.bubble.transform, art.Get("bread"), RecipeColor(c.order[i]));
-                UiFactory.Place((RectTransform)icon.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                                new Vector2((i - (items - 1) * 0.5f) * 18f, 0f), new Vector2(18f, 18f));
-                v.icons.Add(icon);
+                int row = i / 2;
+                int inRow = row == rows - 1 && items % 2 == 1 ? 1 : cols;
+                int col = i % 2;
+                float x = (col - (inRow - 1) * 0.5f) * icon;
+                float y = ((rows - 1) * 0.5f - row) * icon;
+
+                Sprite sprite = art.Bread(c.order[i]) ?? art.Get("bread");
+                Image image = UiFactory.Image("Pan" + i, v.bubble.transform, sprite,
+                                              art.Bread(c.order[i]) != null ? Color.white : RecipeColor(c.order[i]));
+                image.preserveAspect = true;
+                UiFactory.Place((RectTransform)image.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                                new Vector2(x, y), new Vector2(icon, icon));
             }
 
             v.barBack = UiFactory.Image("PacienciaFondo", v.ui, art.Get("white"), Palette.RingBack);
             UiFactory.Place((RectTransform)v.barBack.transform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                            new Vector2(0f, 66f), new Vector2(40f, 6f));
+                            new Vector2(0f, 62f), new Vector2(40f, 6f));
             v.barFill = UiFactory.Image("Paciencia", v.barBack.transform, art.Get("white"), Palette.Green);
             RectTransform fill = (RectTransform)v.barFill.transform;
             fill.anchorMin = Vector2.zero;
@@ -634,7 +854,7 @@ namespace ShokuPan.Game
 
             // Con poca paciencia el pedido tiembla para llamar la atención.
             float shake = !calm && fraction < 0.25f ? Mathf.Sin(time * 30f) * 1.5f : 0f;
-            v.bubble.rectTransform.anchoredPosition = new Vector2(shake, 74f);
+            v.bubble.rectTransform.anchoredPosition = new Vector2(shake, v.bubbleY);
         }
 
         // ------------------------------------------------------------------
@@ -676,10 +896,15 @@ namespace ShokuPan.Game
             hintText.color = fore;
         }
 
+        /// <summary>
+        /// La flecha guía todo el día 1 y, después, el primer uso de cada estación nueva
+        /// (puesto de matcha, plancha), con la misma lógica que usa el bot.
+        /// </summary>
         void RefreshTutorial(float time)
         {
-            bool tutorial = !sim.IsPaused && sim.Day <= config.rules.tutorialDays;
-            if (!tutorial)
+            bool tutorialDay = sim.Day <= config.rules.tutorialDays;
+            bool active = !sim.IsPaused && (tutorialDay || sim.AnyStationNeedsGuide);
+            if (!active)
             {
                 adviceTimer = 0f;
                 arrow.enabled = false;
@@ -687,7 +912,6 @@ namespace ShokuPan.Game
                 return;
             }
 
-            // La misma lógica que usa el bot: la flecha guía por la cadena, estación por estación.
             // Se recalcula unas diez veces por segundo; no hace falta en cada frame.
             adviceTimer -= Time.deltaTime;
             if (adviceTimer <= 0f)
@@ -696,8 +920,15 @@ namespace ShokuPan.Game
                 tutorialAdvice = Advisor.Next(sim);
             }
             Advice advice = tutorialAdvice;
-            if (hud != null) hud.SetTutorialText(Texts.Advice(advice.kind));
 
+            if (!tutorialDay && !AboutNewStation(advice))
+            {
+                arrow.enabled = false;
+                if (hud != null) hud.SetTutorialText("");
+                return;
+            }
+
+            if (hud != null) hud.SetTutorialText(Texts.Advice(advice.kind));
             if (advice.station < 0 || advice.station >= stations.Count)
             {
                 arrow.enabled = false;
@@ -705,12 +936,30 @@ namespace ShokuPan.Game
             }
 
             StationVisual s = stations[advice.station];
+            float top = s.view.type == StationType.Shaping ? SignHeight + 0.5f : s.view.bodySize.y * 0.5f;
             float bounce = Mathf.Abs(Mathf.Sin(time * (advice.waiting ? 2.5f : 5f))) * 0.3f;
             arrow.enabled = true;
-            arrow.transform.position = new Vector3(s.center.x, s.center.y + s.view.bodySize.y * 0.5f + 0.6f + bounce, 0f);
+            arrow.transform.position = new Vector3(s.center.x, s.center.y + top + 0.6f + bounce, 0f);
             Color color = Palette.Orange;
             color.a = advice.waiting ? 0.55f : 1f;
             arrow.color = color;
+        }
+
+        /// <summary>El consejo tiene que ver con una estación que todavía no se usó.</summary>
+        bool AboutNewStation(Advice advice)
+        {
+            if (advice.station >= 0 && sim.StationNeedsGuide(advice.station)) return true;
+            switch (advice.kind)
+            {
+                case AdviceKind.KneadMatcha:
+                case AdviceKind.GriddleStart:
+                case AdviceKind.GriddleWait:
+                case AdviceKind.GriddleTake:
+                    return true;
+                case AdviceKind.DepositFilling:
+                    return sim.StationNeedsGuide(sim.FindStation(StationType.Griddle));
+            }
+            return false;
         }
 
         // ------------------------------------------------------------------
@@ -861,14 +1110,35 @@ namespace ShokuPan.Game
             return type == StationType.Vitrina || type == StationType.Counter ? OrderCounterFront : OrderStation;
         }
 
+        /// <summary>Pone el pan de la receta en el renderer; si la receta no tiene arte propio, el pan genérico teñido.</summary>
+        void ShowBread(SpriteRenderer renderer, string recipeId, Color tint)
+        {
+            Sprite own = art.Bread(recipeId);
+            renderer.enabled = true;
+            renderer.sprite = own ?? art.Get("bread");
+            renderer.color = own != null ? tint : tint * RecipeColor(recipeId);
+        }
+
         Color RecipeColor(string recipeId)
         {
             if (string.IsNullOrEmpty(recipeId)) return Palette.Gold;
             Color color;
-            if (recipeColors.TryGetValue(recipeId, out color)) return color;
+            if (colors.TryGetValue("r:" + recipeId, out color)) return color;
             RecipeDef recipe = config.GetRecipe(recipeId);
             color = Palette.FromHex(recipe != null ? recipe.colorHex : null, Palette.Gold);
-            recipeColors[recipeId] = color;
+            colors["r:" + recipeId] = color;
+            return color;
+        }
+
+        /// <summary>Color de la masa: la normal sin teñir; la especial (matcha) con su color.</summary>
+        Color DoughColor(string doughId)
+        {
+            if (string.IsNullOrEmpty(doughId)) return Color.white;
+            Color color;
+            if (colors.TryGetValue("d:" + doughId, out color)) return color;
+            DoughDef dough = config.GetDough(doughId);
+            color = Color.Lerp(Color.white, Palette.FromHex(dough != null ? dough.colorHex : null, Color.white), 0.85f);
+            colors["d:" + doughId] = color;
             return color;
         }
 
@@ -882,6 +1152,11 @@ namespace ShokuPan.Game
             Material material = lit ? litMaterial : unlitMaterial;
             if (material != null) renderer.sharedMaterial = material;
             return renderer;
+        }
+
+        static void DestroySprite(SpriteRenderer renderer)
+        {
+            if (renderer != null) Destroy(renderer.gameObject);
         }
 
         TextMeshProUGUI NewLabel(string name, float size, Color color)

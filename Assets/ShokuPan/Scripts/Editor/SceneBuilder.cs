@@ -96,7 +96,22 @@ namespace ShokuPan.EditorTools
         static GameDataAsset EnsureData()
         {
             var data = AssetDatabase.LoadAssetAtPath<GameDataAsset>(DataPath);
-            if (data != null) return data;   // el balance editado a mano no se pisa
+            if (data != null && !data.IsOutdated) return data;   // el balance editado a mano no se pisa
+
+            if (data != null)
+            {
+                // Datos de una versión anterior (sin familias, plancha, etc.): se guarda una copia y se
+                // ponen las tablas nuevas. Lo que se haya ajustado a mano queda en la copia.
+                int old = data.config != null ? data.config.dataVersion : 0;
+                string backup = Path.ChangeExtension(DataPath, null) + "_v" + old + "_respaldo.asset";
+                AssetDatabase.DeleteAsset(backup);
+                AssetDatabase.CopyAsset(DataPath, backup);
+                data.config = GameConfig.CreateDefault();
+                EditorUtility.SetDirty(data);
+                Debug.LogWarning("[ShokuPan] GameData era de la versión " + old + "; se actualizó a la "
+                                 + GameConfig.CurrentDataVersion + ". Copia de la anterior: " + backup);
+                return data;
+            }
 
             Directory.CreateDirectory(Path.GetDirectoryName(DataPath));
             data = ScriptableObject.CreateInstance<GameDataAsset>();
@@ -206,7 +221,10 @@ namespace ShokuPan.EditorTools
             Tiled("Piso", root, "floor", -64f, 74f, 308f, 170f, OrderFloor);
             Tiled("Calle", root, "street", -64f, 244f, 308f, 176f, OrderFloor);
 
-            Sprite("Letrero", root, "sign", Px(90f, 32.5f), OrderDecor, true);
+            // El letrero de la tienda va a la izquierda: sobre las mesas de moldeado está la repisa
+            // donde cada mesa muestra el pan que va a hacer.
+            Sprite("Letrero", root, "sign", Px(30f, 34.5f), OrderDecor, true);
+            Sprite("Repisa", root, "shelf", Px(108f, 44.5f), OrderDecor + 1, true);
             Sprite("Noren", root, "noren", Px(90f, 312f), OrderDecor, true);
         }
 
@@ -224,13 +242,18 @@ namespace ShokuPan.EditorTools
             source.walkSize = new Vector2(defaults.walkArea.Width, defaults.walkArea.Height);
 
             Transform stations = Child("Estaciones", root.transform);
+            List<FamilyDef> families = GameConfig.CreateDefault().families;
             for (int i = 0; i < defaults.stations.Count; i++)
             {
                 StationPlacement place = defaults.stations[i];
                 bool front = place.type == StationType.Vitrina || place.type == StationType.Counter;
-                string name = StationName(place.type) + (place.type == StationType.Shaping ? " " + (place.index + 1) : "");
+                string name = StationName(place.type);
+                if (place.type == StationType.Shaping)
+                    name += " " + (place.index < families.Count ? families[place.index].name : (place.index + 1).ToString());
+                else if (place.type == StationType.Kneading && place.index > 0)
+                    name = "Puesto de matcha";
 
-                SpriteRenderer body = Sprite(name, stations, StationSprite(place.type), V(place.body.Center),
+                SpriteRenderer body = Sprite(name, stations, StationSprite(place.type, place.index), V(place.body.Center),
                                              front ? OrderCounter : OrderStation, true);
                 var view = body.gameObject.AddComponent<StationView>();
                 view.type = place.type;
@@ -274,14 +297,15 @@ namespace ShokuPan.EditorTools
             kitchen.unlitMaterial = unlit;
         }
 
-        static string StationSprite(StationType type)
+        static string StationSprite(StationType type, int index)
         {
             switch (type)
             {
-                case StationType.Kneading: return "st_kneading";
+                case StationType.Kneading: return index > 0 ? "st_matcha" : "st_kneading";
                 case StationType.Fermenter: return "st_fermenter";
-                case StationType.Shaping: return "st_shaping";
+                case StationType.Shaping: return "st_board";
                 case StationType.Oven: return "st_oven";
+                case StationType.Griddle: return "st_griddle";
                 case StationType.Sink: return "st_sink";
                 case StationType.Phone: return "st_phone";
                 case StationType.Trash: return "st_trash";

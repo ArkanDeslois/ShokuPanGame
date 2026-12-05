@@ -50,6 +50,7 @@ namespace ShokuPan.Core
         public bool AutoWash { get; private set; }
         public int FermenterSlots { get; private set; }
         public int OvenSlots { get; private set; }
+        public int GriddleSlots { get; private set; }
         public float PatienceBonus { get; private set; }
         public float SpeedMultiplier { get; private set; }
         public float ReadyWindow { get; private set; }
@@ -60,8 +61,7 @@ namespace ShokuPan.Core
 
         readonly List<Customer> pending = new List<Customer>();
         readonly Dictionary<string, int> vitrina = new Dictionary<string, int>();
-        // Listas de recetas del día en curso, calculadas una vez al empezarlo (se consultan en cada frame).
-        List<RecipeDef> enabledRecipes = new List<RecipeDef>();
+        // Recetas del día en curso, calculadas una vez al empezarlo (se consultan en cada frame).
         List<RecipeDef> unlockedRecipes = new List<RecipeDef>();
         Random rng = new Random(1);
         int nextCustomerId = 1;
@@ -98,7 +98,6 @@ namespace ShokuPan.Core
 
         void RefreshRecipes()
         {
-            enabledRecipes = Config.EnabledRecipes();
             unlockedRecipes = Config.UnlockedRecipes(Save.day);
         }
 
@@ -154,39 +153,94 @@ namespace ShokuPan.Core
 
         public int FindStation(StationType type) { return Layout.FindStation(type); }
 
-        /// <summary>Receta del puesto de moldeado; null si el puesto no tiene receta o aún no se desbloquea.</summary>
-        public RecipeDef ShapingRecipe(int slotIndex)
+        public bool IsStationUnlocked(int index)
         {
-            bool locked;
-            RecipeDef recipe = ShapingSlotRecipe(slotIndex, out locked);
-            return locked ? null : recipe;
+            return index >= 0 && index < Stations.Count && Stations[index].unlocked;
         }
 
-        /// <summary>Receta asignada al puesto de moldeado, esté desbloqueada o no.</summary>
-        public RecipeDef ShapingSlotRecipe(int slotIndex, out bool locked)
+        /// <summary>Familia del puesto de moldeado (el puesto N es la familia N); null si no hay.</summary>
+        public FamilyDef BoardFamily(int boardIndex)
         {
-            locked = true;
-            List<RecipeDef> all = enabledRecipes;
-            if (slotIndex < 0 || slotIndex >= all.Count) return null;
-            locked = all[slotIndex].unlockDay > Save.day;
-            return all[slotIndex];
+            List<FamilyDef> families = Config.families;
+            return boardIndex >= 0 && boardIndex < families.Count ? families[boardIndex] : null;
         }
 
-        /// <summary>Puesto de moldeado de una receta, o -1.</summary>
-        public int ShapingSlotOf(string recipeId)
+        /// <summary>Estación de moldeado de una familia, o -1.</summary>
+        public int BoardOf(string familyId)
         {
-            List<RecipeDef> all = enabledRecipes;
-            for (int i = 0; i < all.Count; i++)
-                if (all[i].id == recipeId) return i;
+            List<FamilyDef> families = Config.families;
+            for (int i = 0; i < families.Count; i++)
+                if (families[i].id == familyId) return Layout.FindStation(StationType.Shaping, i);
             return -1;
+        }
+
+        /// <summary>Masa que hace el puesto de amasado: el 0 la normal (""), el N la masa especial N-1; null si no hay.</summary>
+        public string KneadDough(int puestoIndex)
+        {
+            if (puestoIndex <= 0) return "";
+            int dough = puestoIndex - 1;
+            return dough < Config.doughs.Count ? Config.doughs[dough].id : null;
+        }
+
+        /// <summary>Puesto de amasado que hace esa masa, o -1.</summary>
+        public int KneadingFor(string doughId)
+        {
+            if (string.IsNullOrEmpty(doughId)) return Layout.FindStation(StationType.Kneading, 0);
+            for (int i = 0; i < Config.doughs.Count; i++)
+                if (Config.doughs[i].id == doughId) return Layout.FindStation(StationType.Kneading, i + 1);
+            return -1;
+        }
+
+        /// <summary>Recetas desbloqueadas de una familia.</summary>
+        public List<RecipeDef> FamilyRecipes(string familyId)
+        {
+            var list = new List<RecipeDef>();
+            for (int i = 0; i < unlockedRecipes.Count; i++)
+                if (unlockedRecipes[i].family == familyId) list.Add(unlockedRecipes[i]);
+            return list;
+        }
+
+        /// <summary>La flecha debe guiar esta estación: es nueva y todavía no se usó.</summary>
+        public bool StationNeedsGuide(int index)
+        {
+            if (!Config.rules.guideNewStations || !IsStationUnlocked(index)) return false;
+            string key = GuideKey(Stations[index]);
+            return key != null && !Save.usedStations.Contains(key);
+        }
+
+        /// <summary>Hay alguna estación nueva esperando su primer uso.</summary>
+        public bool AnyStationNeedsGuide
+        {
+            get
+            {
+                for (int i = 0; i < Stations.Count; i++)
+                    if (StationNeedsGuide(i)) return true;
+                return false;
+            }
+        }
+
+        /// <summary>Estaciones que llegan después del día 1 y que la flecha enseña la primera vez.</summary>
+        static string GuideKey(StationState st)
+        {
+            if (st.type == StationType.Griddle) return "griddle";
+            if (st.type == StationType.Kneading && st.place.index > 0) return "kneading:" + st.place.index;
+            return null;
+        }
+
+        void MarkStationUsed(string key)
+        {
+            if (!Save.usedStations.Contains(key)) Save.usedStations.Add(key);
+            if (!NightSnapshot.usedStations.Contains(key)) NightSnapshot.usedStations.Add(key);
         }
 
         /// <summary>Peso de la receta en los pedidos de hoy (una receta nueva pesa poco al llegar).</summary>
         public float RecipeWeightToday(RecipeDef recipe)
         {
-            float[] w = Config.rules.newRecipeWeights;
+            Rules r = Config.rules;
+            float[] w = r.newRecipeWeights;
             int age = Save.day - recipe.unlockDay;
             if (recipe.unlockDay > 1 && w != null && age >= 0 && age < w.Length) return Math.Max(0.01f, w[age]);
+            if (recipe.unlockDay > 1 && r.fadeAfterDays > 0 && age >= r.fadeAfterDays) return Math.Max(0.01f, r.fadedRecipeWeight);
             return 1f;
         }
 
@@ -308,6 +362,7 @@ namespace ShokuPan.Core
             AutoWash = false;
             FermenterSlots = 1;
             OvenSlots = 1;
+            GriddleSlots = 1;
             PatienceBonus = 0f;
 
             for (int i = 0; i < Save.upgrades.Count; i++)
@@ -320,6 +375,7 @@ namespace ShokuPan.Core
                     case UpgradeEffect.PassiveKneading: PassiveKneading = true; break;
                     case UpgradeEffect.AddFermenterSlot: FermenterSlots += u.value; break;
                     case UpgradeEffect.AddOvenSlot: OvenSlots += u.value; break;
+                    case UpgradeEffect.AddGriddleSlot: GriddleSlots += u.value; break;
                     case UpgradeEffect.AutoWash: AutoWash = true; break;
                     case UpgradeEffect.PatienceBonus: PatienceBonus += u.value; break;
                     // AddTray se aplica al comprar (sube traysTotal).
@@ -365,9 +421,45 @@ namespace ShokuPan.Core
                 int slots = 1;
                 if (place.type == StationType.Fermenter) slots = Math.Max(1, FermenterSlots);
                 else if (place.type == StationType.Oven) slots = Math.Max(1, OvenSlots);
+                else if (place.type == StationType.Griddle) slots = Math.Max(1, GriddleSlots);
                 for (int s = 0; s < slots; s++) st.slots.Add(new SlotState());
 
+                st.unlocked = ComputeUnlocked(place);
                 Stations.Add(st);
+            }
+        }
+
+        /// <summary>
+        /// La panadería crece: el puesto de matcha llega con el Shokupan matcha, cada mesa de moldeado
+        /// con la primera receta de su familia y la plancha con el Shoripán.
+        /// </summary>
+        bool ComputeUnlocked(StationPlacement place)
+        {
+            switch (place.type)
+            {
+                case StationType.Kneading:
+                {
+                    string dough = KneadDough(place.index);
+                    if (dough == null) return false;
+                    if (dough.Length == 0) return true;
+                    for (int i = 0; i < unlockedRecipes.Count; i++)
+                        if (unlockedRecipes[i].doughId == dough) return true;
+                    return false;
+                }
+
+                case StationType.Shaping:
+                {
+                    FamilyDef family = BoardFamily(place.index);
+                    return family != null && FamilyRecipes(family.id).Count > 0;
+                }
+
+                case StationType.Griddle:
+                    for (int i = 0; i < unlockedRecipes.Count; i++)
+                        if (unlockedRecipes[i].griddleFilling) return true;
+                    return false;
+
+                default:
+                    return true;
             }
         }
 
@@ -401,7 +493,12 @@ namespace ShokuPan.Core
 
                 int size = 1;
                 while (size < maxOrder && rng.NextDouble() < r.extraItemChance) size++;
-                for (int k = 0; k < size; k++) c.order.Add(recipes[PickWeighted(weights)].id);
+                for (int k = 0; k < size; k++)
+                {
+                    // Con repeatItemChance en 0 no se consume azar extra: los pedidos de siempre no cambian.
+                    bool repeat = k > 0 && r.repeatItemChance > 0f && rng.NextDouble() < r.repeatItemChance;
+                    c.order.Add(repeat ? c.order[0] : recipes[PickWeighted(weights)].id);
+                }
 
                 float jitter = i == 0 ? 0f : (float)(rng.NextDouble() * 2.0 - 1.0) * r.arrivalJitter * interval;
                 c.arrivalTime = Math.Max(0f, r.firstArrivalDelay + i * interval + jitter);
@@ -696,6 +793,7 @@ namespace ShokuPan.Core
             for (int i = 0; i < Stations.Count; i++)
             {
                 Stations[i].playerWorking = false;
+                Stations[i].deposits.Clear();
                 for (int s = 0; s < Stations[i].slots.Count; s++) Stations[i].slots[s].Clear();
             }
             Player.carried = null;

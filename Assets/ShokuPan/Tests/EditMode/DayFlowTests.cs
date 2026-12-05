@@ -38,7 +38,25 @@ namespace ShokuPan.Tests
                 Assert.AreEqual(customers[day - 1], config.GetDay(day).customers, "Día " + day);
             Assert.AreEqual(60f, config.GetDay(5).normalPatience, 0.01f);
             Assert.AreEqual(45f, config.GetDay(6).normalPatience, 0.01f);
-            Assert.AreEqual(14, config.GetDay(25).customers, "Pasada la tabla se repite la última fila");
+            Assert.AreEqual(21, config.LastDefinedDay, "La tabla llega hasta el familiar");
+            Assert.AreEqual(config.GetDay(21).customers, config.GetDay(25).customers, "Pasada la tabla se repite la última fila");
+
+            // Una receta nueva cada dos días hasta el 21, todas activas, cada una en una familia que existe.
+            Assert.AreEqual(11, config.EnabledRecipes().Count);
+            int[] unlocks = { 1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21 };
+            for (int i = 0; i < unlocks.Length; i++)
+            {
+                RecipeDef recipe = config.EnabledRecipes()[i];
+                Assert.AreEqual(unlocks[i], recipe.unlockDay, recipe.name);
+                Assert.IsNotNull(config.GetFamily(recipe.family), recipe.name + " no tiene familia");
+                if (!string.IsNullOrEmpty(recipe.fillingId))
+                    Assert.IsNotNull(config.GetIngredient(recipe.fillingId), recipe.name + " usa un relleno que no existe");
+            }
+            Assert.AreEqual(4, config.families.Count);
+            Assert.AreEqual("matcha", config.GetRecipe("matcha").doughId);
+            Assert.IsTrue(config.GetRecipe("shoripan").griddleFilling);
+            Assert.AreEqual(4, config.GetRecipe("familiar").portions);
+            Assert.AreEqual(13, config.GetUpgrade("plancha_doble").minDay);
 
             Assert.AreEqual(5f, config.GetStation(StationType.Kneading).seconds, 0.01f);
             Assert.AreEqual(10f, config.GetStation(StationType.Oven).seconds, 0.01f);
@@ -346,15 +364,18 @@ namespace ShokuPan.Tests
         }
 
         [Test]
-        public void Bot_PlaysTenDays_WithoutGettingStuck()
+        public void Bot_PlaysTwentyOneDays_WithoutGettingStuck()
         {
             List<BalanceDayReport> reports = BalanceSimulator.Run(
-                GameConfig.CreateDefault(), KitchenLayout.CreateDefault(), 10, 77, 0.6f);
+                GameConfig.CreateDefault(), KitchenLayout.CreateDefault(), 21, 77, 0.6f);
             TestContext.WriteLine(BalanceSimulator.Format(reports));
 
-            Assert.AreEqual(10, reports.Count, "El bot debe llegar al día 10 (repitiendo días si hace falta)");
+            Assert.AreEqual(21, reports.Count, "El bot debe llegar al día 21 (repitiendo días si hace falta)");
             for (int i = 0; i < reports.Count; i++)
+            {
+                Assert.IsTrue(reports[i].passed, "Día " + reports[i].day + " no se pudo superar");
                 Assert.Less(reports[i].seconds, 600f, "Día " + reports[i].day + " se quedó atascado");
+            }
         }
     }
 }

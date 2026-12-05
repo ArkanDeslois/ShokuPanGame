@@ -63,10 +63,11 @@ namespace ShokuPan.Core
         /// </summary>
         public static KitchenLayout CreateDefault()
         {
-            return CreateDefault(5);
+            return CreateDefault(4);
         }
 
-        public static KitchenLayout CreateDefault(int shapingSlots)
+        /// <param name="boards">Puestos de la mesa de moldeado: uno por familia de recetas.</param>
+        public static KitchenLayout CreateDefault(int boards)
         {
             var k = new KitchenLayout();
 
@@ -74,11 +75,12 @@ namespace ShokuPan.Core
             k.walkArea = PixelSpace.Rect(38, 76, 104, 148);   // x 38..142, y 76..224
             k.playerStart = PixelSpace.Point(90, 150);
 
-            // Pared de arriba: amasado y moldeado (un puesto de 16 px por receta).
-            Add(k, StationType.Kneading, 0, PixelSpace.Rect(30, 46, 30, 28), PixelSpace.Rect(38, 76, 22, 20));
-            for (int i = 0; i < shapingSlots; i++)
+            // Pared de arriba: amasado, puesto de matcha (día 11) y un puesto de 16 px por familia.
+            Add(k, StationType.Kneading, 0, PixelSpace.Rect(30, 46, 28, 28), PixelSpace.Rect(38, 76, 20, 20));
+            Add(k, StationType.Kneading, 1, PixelSpace.Rect(58, 46, 18, 28), PixelSpace.Rect(58, 76, 18, 20));
+            for (int i = 0; i < boards; i++)
             {
-                float x = 62 + 16 * i;
+                float x = 76 + 16 * i;
                 Add(k, StationType.Shaping, i, PixelSpace.Rect(x, 46, 16, 28), PixelSpace.Rect(x, 76, 16, 20));
             }
 
@@ -87,20 +89,21 @@ namespace ShokuPan.Core
             Add(k, StationType.Sink, 0, PixelSpace.Rect(6, 138, 24, 32), PixelSpace.Rect(38, 138, 20, 32));
             Add(k, StationType.Phone, 0, PixelSpace.Rect(6, 180, 24, 22), PixelSpace.Rect(38, 180, 20, 22));
 
-            // Pared derecha: horno y basura.
-            Add(k, StationType.Oven, 0, PixelSpace.Rect(150, 98, 24, 32), PixelSpace.Rect(122, 98, 20, 32));
-            Add(k, StationType.Trash, 0, PixelSpace.Rect(150, 146, 24, 22), PixelSpace.Rect(122, 146, 20, 22));
+            // Pared derecha: plancha (día 13) junto a la mesa de la Plancha, horno y basura.
+            Add(k, StationType.Griddle, 0, PixelSpace.Rect(150, 96, 24, 26), PixelSpace.Rect(122, 98, 20, 24));
+            Add(k, StationType.Oven, 0, PixelSpace.Rect(150, 128, 24, 32), PixelSpace.Rect(122, 128, 20, 32));
+            Add(k, StationType.Trash, 0, PixelSpace.Rect(150, 168, 24, 22), PixelSpace.Rect(122, 168, 20, 22));
 
             // Abajo: vitrina y mostrador con la caja.
-            Add(k, StationType.Vitrina, 0, PixelSpace.Rect(30, 226, 72, 18), PixelSpace.Rect(38, 204, 64, 20));
+            Add(k, StationType.Vitrina, 0, PixelSpace.Rect(8, 226, 96, 18), PixelSpace.Rect(38, 204, 64, 20));
             Add(k, StationType.Counter, 0, PixelSpace.Rect(108, 226, 42, 18), PixelSpace.Rect(108, 204, 34, 20));
 
-            // Fila de clientes en el borde inferior (posición de los pies).
-            k.queueSpots.Add(PixelSpace.Point(39, 300));
-            k.queueSpots.Add(PixelSpace.Point(73, 300));
-            k.queueSpots.Add(PixelSpace.Point(107, 300));
-            k.queueSpots.Add(PixelSpace.Point(141, 300));
-            k.customerEntry = PixelSpace.Point(90, 348);
+            // Fila de clientes en el borde inferior (posición de los pies), con lugar para pedidos de 3.
+            k.queueSpots.Add(PixelSpace.Point(22, 314));
+            k.queueSpots.Add(PixelSpace.Point(67, 314));
+            k.queueSpots.Add(PixelSpace.Point(112, 314));
+            k.queueSpots.Add(PixelSpace.Point(157, 314));
+            k.customerEntry = PixelSpace.Point(90, 352);
 
             return k;
         }

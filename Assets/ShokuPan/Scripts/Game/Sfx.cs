@@ -49,6 +49,7 @@ namespace ShokuPan.Game
                 case GameEventType.OrderPicked:
                 case GameEventType.OrderReturned:
                 case GameEventType.BreadStocked:
+                case GameEventType.FillingDeposited:
                 case GameEventType.WorkStarted: Play(pick); break;
                 case GameEventType.TrayWashed: Play(wash); break;
                 case GameEventType.CustomerEntered: Play(bell); break;

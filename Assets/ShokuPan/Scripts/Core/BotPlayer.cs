@@ -62,15 +62,18 @@ namespace ShokuPan.Core
             List<RecipeDef> recipes = config.UnlockedRecipes(sim.Day);
             float totalWeight = 0f;
             for (int i = 0; i < recipes.Count; i++) totalWeight += sim.RecipeWeightToday(recipes[i]);
-            float breads = customers * Advisor.ExpectedOrderSize(config, day);
+            float breads = customers * GameSim.ExpectedOrderSize(config, day);
 
             int doughs = 0;
+            var special = new Dictionary<string, int>();
             for (int i = 0; i < recipes.Count; i++)
             {
                 RecipeDef recipe = recipes[i];
                 float expected = totalWeight > 0f ? breads * sim.RecipeWeightToday(recipe) / totalWeight : 0f;
                 bool isNew = recipe.unlockDay == sim.Day;
-                int trays = (expected >= 0.75f || isNew) ? (int)Math.Ceiling(expected * 1.15f / r.breadsPerDough) : 0;
+                // Piezas por bandeja: 6, o 1 en el familiar (que además da 2 Shokupan).
+                int perTray = Math.Max(1, r.breadsPerDough / Math.Max(1, recipe.portions));
+                int trays = (expected >= 0.75f || isNew) ? (int)Math.Ceiling(expected * 1.15f / perTray) : 0;
                 if (isNew) trays = Math.Max(1, trays);
                 doughs += trays;
 
@@ -80,6 +83,21 @@ namespace ShokuPan.Core
                     for (int k = 0; k < need; k++)
                         if (sim.BuyIngredient(recipe.fillingId)) bought.Append(recipe.fillingId).Append(' ');
                 }
+
+                DoughDef dough = config.GetDough(recipe.doughId);
+                if (dough != null)
+                {
+                    int current;
+                    special.TryGetValue(dough.ingredientId, out current);
+                    special[dough.ingredientId] = current + trays;
+                }
+            }
+
+            foreach (KeyValuePair<string, int> kv in special)
+            {
+                int need = kv.Value - sim.GetStock(kv.Key);
+                for (int k = 0; k < need; k++)
+                    if (sim.BuyIngredient(kv.Key)) bought.Append(kv.Key).Append(' ');
             }
 
             int doughNeed = doughs - sim.GetStock(r.doughIngredientId);
